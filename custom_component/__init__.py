@@ -32,11 +32,11 @@ _LOGGER = logging.getLogger(__name__)
 
 
 # pylint: disable=unused-argument
-def setup(hass: HomeAssistant, config: ConfigType) -> bool:
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up is called when Home Assistant is loading our component."""
 
     # Setup custom services
-    hass.services.register(
+    hass.services.async_register(
         DOMAIN,
         "fetch_electricity_usage",
         handle_service_fetch_electricity_usage
@@ -65,7 +65,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.data[DOMAIN][entry.entry_id]["unsubscribe"]()
 
     # Set up the scheduler
-    hour, minute, second = entry.data[CONF_TRIGGER_TIME].split(":")
+    hour, minute, second = (int(part) for part in entry.data[CONF_TRIGGER_TIME].split(":"))
     hass.data[DOMAIN][entry.entry_id]["unsubscribe"] = async_track_time_change(
         hass,
         create_schedule_handler_for_fetch_electricity_usage(hass, entry, _tokyo_gas),
@@ -73,7 +73,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         minute=minute,
         second=second,
     )
-    _LOGGER.info("Scheduled data fetching at %s:%s:%s everyday", hour, minute, second)
+    _LOGGER.info("Scheduled data fetching at %02d:%02d:%02d everyday", hour, minute, second)
 
     # Delegate setup to each platforms
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

@@ -7,11 +7,11 @@ import custom_component as component
 from custom_component.const import DOMAIN
 
 
-def test_setup_registers_fetch_service():
-    """Component setup registers the fetch_electricity_usage service."""
+async def test_setup_registers_fetch_service():
+    """Component async_setup registers the fetch_electricity_usage service."""
     hass = Mock()
-    assert component.setup(hass, {}) is True
-    hass.services.register.assert_called_once_with(
+    assert await component.async_setup(hass, {}) is True
+    hass.services.async_register.assert_called_once_with(
         DOMAIN,
         "fetch_electricity_usage",
         component.handle_service_fetch_electricity_usage,
@@ -37,8 +37,11 @@ async def test_async_setup_and_unload_entry_manage_schedule():
             "trigger_time": "14:00:00",
         },
     )
-    with patch.object(component, "async_track_time_change", return_value=unsub_new):
+    with patch.object(component, "async_track_time_change", return_value=unsub_new) as track:
         assert await component.async_setup_entry(hass, entry) is True
+    assert track.call_args.kwargs["hour"] == 14
+    assert track.call_args.kwargs["minute"] == 0
+    assert track.call_args.kwargs["second"] == 0
     hass.config_entries.async_forward_entry_setups.assert_awaited_once()
     assert await component.async_unload_entry(hass, entry) is True
     unsub_new.assert_called_once()

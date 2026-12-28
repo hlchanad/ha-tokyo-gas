@@ -120,7 +120,7 @@ async def insert_statistics(
                 state=usage["usage"],
                 sum=(cumulative_sum := cumulative_sum + usage["usage"]),
             )
-            for usage in usages if usage["usage"]
+            for usage in usages if usage["usage"] is not None
         ],
     )
 

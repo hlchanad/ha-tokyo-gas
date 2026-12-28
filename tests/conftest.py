@@ -5,6 +5,7 @@
 import importlib.util
 import sys
 import types
+from datetime import datetime, timezone
 from enum import Enum
 
 
@@ -230,3 +231,8 @@ if importlib.util.find_spec("homeassistant") is None:
     sqlalchemy = types.ModuleType("sqlalchemy")
     sqlalchemy.text = lambda query: query
     sys.modules["sqlalchemy"] = sqlalchemy
+
+    util = module("homeassistant.util")
+    dt_mod = module("homeassistant.util.dt")
+    dt_mod.now = lambda: datetime.now(timezone.utc)
+    util.dt = dt_mod

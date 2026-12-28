@@ -3,5 +3,6 @@
   "name": "Tokyo Gas Integration",
   "codeowners": ["@hlchanad"],
   "domain": "tokyo_gas",
+  "iot_class": "cloud_polling",
   "config_flow": true
 }
