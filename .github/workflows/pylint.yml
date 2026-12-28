@@ -17,7 +17,20 @@ jobs:
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install pylint homeassistant
+        pip install pylint homeassistant -r requirements-test.txt
     - name: Analysing the code with pylint
       run: |
         pylint $(git ls-files '*.py')
+    - name: Run Python tests
+      run: pytest
+  addon-test:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: "24"
+    - name: Build and test add-on
+      run: npm ci --include=dev && npm run build && npm test
+      working-directory: addon
