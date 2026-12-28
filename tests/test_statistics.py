@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
-from custom_component import statistics
+from custom_components.tokyo_gas import statistics
 
 
 async def test_insert_statistics_skips_empty_or_all_null_usages():

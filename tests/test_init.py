@@ -3,8 +3,8 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
-import custom_component as component
-from custom_component.const import DOMAIN
+import custom_components.tokyo_gas as component
+from custom_components.tokyo_gas.const import DOMAIN
 
 
 async def test_setup_registers_fetch_service():

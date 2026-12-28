@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
-from custom_component import fetch_electricity_usage as mod
-from custom_component.const import DOMAIN
+from custom_components.tokyo_gas import fetch_electricity_usage as mod
+from custom_components.tokyo_gas.const import DOMAIN
 
 
 async def test_fetch_creates_issue_when_scheduled_api_or_data_fails():
