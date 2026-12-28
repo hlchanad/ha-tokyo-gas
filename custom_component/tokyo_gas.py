@@ -9,6 +9,10 @@ import aiohttp
 _LOGGER = logging.getLogger(__name__)
 
 
+class ScraperError(Exception):
+    """Raised when the scraper returns an unexpected upstream error."""
+
+
 class Usage(TypedDict):
     """TypedDict for the daily usage"""
     date: datetime
@@ -18,17 +22,14 @@ class Usage(TypedDict):
 class TokyoGas:
     """Wrapper for API calls to the custom addon"""
 
-    def __init__(
-            self,
-            username: str,
-            password: str,
-            customer_number: str,
-            domain: str,
-    ):
-        self._username = username
-        self._password = password
-        self._customer_number = customer_number
-        self._domain = domain
+    def __init__(self, domain: str, api_token: str | None = None):
+        self._domain = domain.rstrip("/")
+        self._api_token = api_token.strip() if api_token else None
+
+    def _headers(self) -> dict[str, str]:
+        if self._api_token:
+            return {"Authorization": f"Bearer {self._api_token}"}
+        return {}
 
     async def verify_credentials(
             self,
@@ -38,14 +39,16 @@ class TokyoGas:
 
         async with session.post(
                 url=f"{self._domain}/login",
-                json={
-                    "username": self._username,
-                    "password": self._password,
-                    "customerNumber": self._customer_number,
-                },
+                headers=self._headers(),
+                timeout=aiohttp.ClientTimeout(total=60),
         ) as response:
             _LOGGER.info("Login result, status: %s", response.status)
-            return 200 <= response.status < 300
+            if 200 <= response.status < 300:
+                return True
+            if response.status == 401:
+                return False
+            _LOGGER.error("Scraper returned status %s", response.status)
+            raise ScraperError(f"Scraper returned status {response.status}")
 
 
     async def fetch_electricity_usage(
@@ -59,19 +62,20 @@ class TokyoGas:
             async with session.get(
                     url=f"{self._domain}/electricity-usages",
                     params={
-                        "username": self._username,
-                        "password": self._password,
-                        "customerNumber": self._customer_number,
                         "date": date.strftime("%Y-%m-%d"),
                     },
-                    timeout=60,  # scraper takes time
+                    headers=self._headers(),
+                    timeout=aiohttp.ClientTimeout(total=60),
             ) as response:
-                _LOGGER.debug("Got response from scraper, %s", await response.json())
+                if not 200 <= response.status < 300:
+                    _LOGGER.error("Scraper returned status %s", response.status)
+                    return None
+                data = await response.json()
 
                 return [Usage(
                     date=datetime.fromisoformat(record["date"]),
                     usage=record["usage"],
-                ) for record in await response.json()]
+                ) for record in data]
         except Exception as error:
-            _LOGGER.error("Failed to get good response from scraper, %s", error)
+            _LOGGER.error("Failed to fetch usage from scraper (%s)", type(error).__name__)
             return None

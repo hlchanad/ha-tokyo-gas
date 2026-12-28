@@ -4,19 +4,32 @@
     "step": {
       "user": {
         "title": "Tokyo Gas Integration",
-        "description": "Enter your Tokyo Gas credentials to connect to the service.",
+        "description": "Configure your Tokyo Gas credentials in the Tokyo Gas Scraper add-on. Enter the scraper address and optional API token here.",
         "data": {
-          "username": "E-mail",
-          "password": "Password",
-          "customer_number": "Customer Number",
           "domain": "Domain",
+          "api_token": "API token",
           "trigger_time": "Scheduled time",
           "electricity_usage_label": "Electricity Usage Label"
         },
         "data_description": {
-          "customer_number": "You may find this number after logging in to TokyoGas.",
-          "domain": "This is the domain of Tokyo Gas Scraper",
-          "electricity_usage_label": "The default label will be `Electricity Usage ('{ email }')`."
+          "domain": "Address of the Tokyo Gas Scraper add-on",
+          "api_token": "Optional bearer token configured in the Tokyo Gas Scraper add-on",
+          "electricity_usage_label": "Optional label for electricity usage"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Tokyo Gas Integration",
+        "description": "Update the Tokyo Gas Scraper address, optional API token, schedule, or usage label.",
+        "data": {
+          "domain": "Domain",
+          "api_token": "API token",
+          "trigger_time": "Scheduled time",
+          "electricity_usage_label": "Electricity Usage Label"
+        },
+        "data_description": {
+          "domain": "Address of the Tokyo Gas Scraper add-on",
+          "api_token": "Optional bearer token configured in the Tokyo Gas Scraper add-on",
+          "electricity_usage_label": "Optional label for electricity usage"
         }
       }
     },

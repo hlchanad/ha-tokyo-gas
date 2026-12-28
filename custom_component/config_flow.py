@@ -7,7 +7,7 @@ from typing import Any, Self
 
 import voluptuous as vol
 from homeassistant.config_entries import ConfigFlowResult, ConfigFlow
-from homeassistant.const import CONF_USERNAME, CONF_PASSWORD, CONF_DOMAIN, CONF_TRIGGER_TIME
+from homeassistant.const import CONF_DOMAIN, CONF_TRIGGER_TIME
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     TextSelector,
@@ -17,7 +17,7 @@ from homeassistant.helpers.selector import (
     TimeSelectorConfig,
 )
 
-from .const import DOMAIN, CONF_CUSTOMER_NUMBER, CONF_STAT_LABEL_ELECTRICITY_USAGE
+from .const import DOMAIN, CONF_API_TOKEN, CONF_STAT_LABEL_ELECTRICITY_USAGE
 from .tokyo_gas import TokyoGas
 
 _LOGGER = logging.getLogger(__name__)
@@ -26,8 +26,52 @@ _LOGGER = logging.getLogger(__name__)
 class TokyoGasConfigFlow(ConfigFlow, domain=DOMAIN):
     """Define the form when creating a new entry in Devices/ Services page"""
 
-    VERSION = 1
+    VERSION = 2
     MINOR_VERSION = 1
+
+    def _data_schema(self, defaults: dict[str, Any] | None = None) -> vol.Schema:
+        values = defaults or {}
+        token_key = (
+            vol.Optional(CONF_API_TOKEN, default=values[CONF_API_TOKEN])
+            if values.get(CONF_API_TOKEN)
+            else vol.Optional(CONF_API_TOKEN)
+        )
+        label_key = (
+            vol.Optional(
+                CONF_STAT_LABEL_ELECTRICITY_USAGE,
+                default=values[CONF_STAT_LABEL_ELECTRICITY_USAGE],
+            )
+            if values.get(CONF_STAT_LABEL_ELECTRICITY_USAGE) is not None
+            else vol.Optional(CONF_STAT_LABEL_ELECTRICITY_USAGE)
+        )
+        schema = {
+            vol.Required(
+                CONF_DOMAIN,
+                default=values.get(CONF_DOMAIN, "http://local-tokyo-gas-scraper:8000"),
+            ): TextSelector(TextSelectorConfig(type=TextSelectorType.URL)),
+            token_key: TextSelector(
+                TextSelectorConfig(type=TextSelectorType.PASSWORD)
+            ),
+            vol.Required(
+                CONF_TRIGGER_TIME,
+                default=values.get(CONF_TRIGGER_TIME, "14:00:00"),
+            ): TimeSelector(TimeSelectorConfig()),
+            label_key: str,
+        }
+        return vol.Schema(schema)
+
+    async def _validate_connection(self, user_input: dict[str, Any]) -> str | None:
+        tokyo_gas = TokyoGas(
+            domain=user_input.get(CONF_DOMAIN),
+            api_token=user_input.get(CONF_API_TOKEN),
+        )
+        try:
+            if await tokyo_gas.verify_credentials(session=async_get_clientsession(self.hass)):
+                return None
+            return "invalid_credentials"
+        except Exception as error:
+            _LOGGER.error("Failed to make API request /login (%s)", type(error).__name__)
+            return "network_error"
 
     async def async_step_user(
             self, user_input: dict[str, Any] | None = None
@@ -35,30 +79,14 @@ class TokyoGasConfigFlow(ConfigFlow, domain=DOMAIN):
         errors = {}
 
         if user_input is not None:
-            # Validate the credentials
-            _tokyo_gas = TokyoGas(
-                username=user_input.get(CONF_USERNAME),
-                password=user_input.get(CONF_PASSWORD),
-                customer_number=user_input.get(CONF_CUSTOMER_NUMBER),
-                domain=user_input.get(CONF_DOMAIN),
-            )
-
-            # Verify the submitted credentials
-            try:
-                is_credentials_valid = await _tokyo_gas.verify_credentials(
-                    session=async_get_clientsession(self.hass)
-                )
-
-                if not is_credentials_valid:
-                    errors["base"] = "invalid_credentials"
-            except Exception as error:
-                _LOGGER.error("Failed to make API request /login, error: %s", error)
-                errors["base"] = "network_error"
+            error = await self._validate_connection(user_input)
+            if error:
+                errors["base"] = error
 
             if not errors:
                 # Store the user input and create a config entry ONLY WHEN no errors
                 return self.async_create_entry(
-                    title=user_input.get("username"),  # Name displayed in the UI
+                    title=user_input.get(CONF_STAT_LABEL_ELECTRICITY_USAGE) or "Tokyo Gas",
                     data=user_input,  # Store the user input for future use
                 )
 
@@ -66,27 +94,37 @@ class TokyoGasConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="user",
             description_placeholders=None,
-            data_schema=vol.Schema({
-                vol.Required(CONF_USERNAME): TextSelector(
-                    TextSelectorConfig(type=TextSelectorType.EMAIL, autocomplete="username")
-                ),
-                vol.Required(CONF_PASSWORD): TextSelector(
-                    TextSelectorConfig(
-                        type=TextSelectorType.PASSWORD,
-                        autocomplete="current-password",
-                    )
-                ),
-                vol.Required(CONF_CUSTOMER_NUMBER): TextSelector(
-                    TextSelectorConfig(type=TextSelectorType.TEXT)
-                ),
-                vol.Required(CONF_DOMAIN, default="http://tokyo_gas_scraper:8000"): TextSelector(
-                    TextSelectorConfig(type=TextSelectorType.URL)
-                ),
-                vol.Required(CONF_TRIGGER_TIME, default="14:00:00"): TimeSelector(
-                    TimeSelectorConfig(),
-                ),
-                vol.Optional(CONF_STAT_LABEL_ELECTRICITY_USAGE): str,
-            }),
+            data_schema=self._data_schema(),
+            errors=errors,
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        entry = self._get_reconfigure_entry()
+        errors = {}
+        if user_input is not None:
+            error = await self._validate_connection(user_input)
+            if error:
+                errors["base"] = error
+            else:
+                data = {
+                    CONF_DOMAIN: user_input[CONF_DOMAIN],
+                    CONF_API_TOKEN: user_input.get(CONF_API_TOKEN) or "",
+                    CONF_TRIGGER_TIME: user_input[CONF_TRIGGER_TIME],
+                }
+                label = user_input.get(CONF_STAT_LABEL_ELECTRICITY_USAGE)
+                if label:
+                    data[CONF_STAT_LABEL_ELECTRICITY_USAGE] = label
+                return self.async_update_reload_and_abort(
+                    entry,
+                    title=label or "Tokyo Gas",
+                    data=data,
+                )
+
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self._data_schema(entry.data),
             errors=errors,
         )
 
