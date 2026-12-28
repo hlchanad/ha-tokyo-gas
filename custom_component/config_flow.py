@@ -62,7 +62,7 @@ class TokyoGasConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def _validate_connection(self, user_input: dict[str, Any]) -> str | None:
         tokyo_gas = TokyoGas(
-            domain=user_input.get(CONF_DOMAIN),
+            domain=user_input[CONF_DOMAIN],
             api_token=user_input.get(CONF_API_TOKEN),
         )
         try:
