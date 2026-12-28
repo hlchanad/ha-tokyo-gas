@@ -43,10 +43,22 @@ if importlib.util.find_spec("homeassistant") is None:
             self.version = version
 
     class ConfigFlow:
-        """Minimal base class for importing the integration config flow."""
+        """Minimal base class for importing and testing the config flow."""
 
         def __init_subclass__(cls, **kwargs):
             super().__init_subclass__()
+
+        def async_create_entry(self, title, data):
+            """Return a create-entry flow result."""
+            return {"type": "create_entry", "title": title, "data": data}
+
+        def async_show_form(self, **kwargs):
+            """Return a show-form flow result."""
+            return {"type": "form", **kwargs}
+
+        def async_update_reload_and_abort(self, entry, **kwargs):
+            """Return an abort flow result after recording updates."""
+            return {"type": "abort", "entry": entry, **kwargs}
 
     config_entries.ConfigEntry = ConfigEntry
     config_entries.ConfigFlow = ConfigFlow
@@ -96,6 +108,42 @@ if importlib.util.find_spec("homeassistant") is None:
 
     helpers.issue_registry.IssueSeverity = IssueSeverity
     helpers.issue_registry.async_create_issue = lambda **_kwargs: None
+
+    selector = module("homeassistant.helpers.selector")
+
+    class TextSelectorType(Enum):
+        """Subset of Home Assistant text selector types."""
+
+        URL = "url"
+        PASSWORD = "password"
+
+    class TextSelectorConfig:
+        """Minimal text selector config."""
+
+        def __init__(self, **kwargs):
+            self.__dict__.update(kwargs)
+
+    class TextSelector:
+        """Minimal text selector."""
+
+        def __init__(self, config):
+            self.config = config
+
+    class TimeSelectorConfig:
+        """Minimal time selector config."""
+
+    class TimeSelector:
+        """Minimal time selector."""
+
+        def __init__(self, config):
+            self.config = config
+
+    selector.TextSelector = TextSelector
+    selector.TextSelectorConfig = TextSelectorConfig
+    selector.TextSelectorType = TextSelectorType
+    selector.TimeSelector = TimeSelector
+    selector.TimeSelectorConfig = TimeSelectorConfig
+
     components = module("homeassistant.components")
     recorder = module("homeassistant.components.recorder")
     recorder.models = module("homeassistant.components.recorder.models")
@@ -143,6 +191,26 @@ if importlib.util.find_spec("homeassistant") is None:
     device_registry.DeviceEntryType = DeviceEntryType
     entity_platform = module("homeassistant.helpers.entity_platform")
     entity_platform.AddEntitiesCallback = object
+
+    voluptuous = types.ModuleType("voluptuous")
+
+    class Marker:
+        """Minimal voluptuous schema key marker."""
+
+        def __init__(self, schema, default=None):
+            self.schema = schema
+            self.default = default
+
+    class Schema:
+        """Minimal voluptuous schema container."""
+
+        def __init__(self, schema):
+            self.schema = schema
+
+    voluptuous.Optional = Marker
+    voluptuous.Required = Marker
+    voluptuous.Schema = Schema
+    sys.modules["voluptuous"] = voluptuous
 
     aiohttp = types.ModuleType("aiohttp")
 
