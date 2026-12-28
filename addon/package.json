@@ -7,7 +7,7 @@
     "prebuild": "rm -rf ./dist",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src test",
+    "lint": "eslint src __tests__",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "start:dev": "ts-node ./src/index.ts",

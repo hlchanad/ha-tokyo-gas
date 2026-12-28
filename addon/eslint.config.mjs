@@ -6,7 +6,7 @@ export default tseslint.config(
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ['test/**/*.ts'],
+    files: ['__tests__/**/*.ts'],
     languageOptions: {
       globals: {
         Buffer: 'readonly',
