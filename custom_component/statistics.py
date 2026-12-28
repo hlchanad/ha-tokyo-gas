@@ -4,7 +4,11 @@ import logging
 from datetime import timezone, datetime
 from typing import List, Optional
 
-from homeassistant.components.recorder.models import StatisticMetaData, StatisticData
+from homeassistant.components.recorder.models import (
+    StatisticData,
+    StatisticMeanType,
+    StatisticMetaData,
+)
 from homeassistant.components.recorder.statistics import async_add_external_statistics
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.recorder import get_instance
@@ -102,7 +106,8 @@ async def insert_statistics(
             statistic_id=statistic_id,
             name=name,
             unit_of_measurement=unit_of_measurement,
-            has_mean=False,
+            unit_class="energy",
+            mean_type=StatisticMeanType.NONE,
             has_sum=True,
         ),
         statistics=[
