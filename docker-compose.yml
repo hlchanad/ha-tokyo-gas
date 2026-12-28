@@ -12,6 +12,15 @@ services:
 #        BUILD_FROM: ghcr.io/home-assistant/aarch64-base:latest # RPi
         BUILD_FROM: ghcr.io/home-assistant/amd64-base:latest # Mac
     environment:
-      - TZ=Asia/Tokyo
-    ports:
-      - '8000:8000'
+      TOKYO_GAS_USERNAME: ${TOKYO_GAS_USERNAME:-}
+      TOKYO_GAS_PASSWORD: ${TOKYO_GAS_PASSWORD:-}
+      TOKYO_GAS_API_TOKEN: ${TOKYO_GAS_API_TOKEN:-}
+      PORT: ${PORT:-8000}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      TZ: ${TZ:-Asia/Tokyo}
+    # Host ports are intentionally omitted; HA reaches the scraper on the
+    # internal Compose network and this avoids host port 8000 conflicts.
+    networks:
+      default:
+        aliases:
+          - local-tokyo-gas-scraper

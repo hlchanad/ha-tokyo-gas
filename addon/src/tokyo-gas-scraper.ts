@@ -1,36 +1,59 @@
-import playwright from 'playwright';
+import playwright, { Browser, Page } from 'playwright';
 import { URL_DASHBOARD, URL_ELECTRICITY_USAGE, URL_LOGIN, URL_TOP_PAGE } from './constant';
 import { Logger, Usage } from './types';
+
+type BrowserLauncher = () => Promise<Browser>;
+
+export async function withBrowser<T>(
+  logger: Logger,
+  operation: (page: Page) => Promise<T>,
+  launchBrowser: BrowserLauncher = () => playwright.chromium.launch({
+    executablePath: '/usr/bin/chromium-browser',
+    // headless: false,
+  }),
+): Promise<T> {
+  const browser = await launchBrowser();
+  try {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    return await operation(page);
+  } finally {
+    try {
+      await browser.close();
+      logger.info('Closed browser');
+    } catch (error) {
+      logger.error({ err: { name: error instanceof Error ? error.name : 'Error' } }, 'Browser close failed');
+    }
+  }
+}
+
+export async function triggerAndWaitForResponse<T>(
+  responsePromise: Promise<T>,
+  trigger: () => Promise<unknown>,
+): Promise<T> {
+  const [response] = await Promise.all([responsePromise, trigger()]);
+  return response;
+}
 
 export async function TokyoGasScraper(
   username: string,
   password: string,
   logger: Logger,
 ) {
-
-  const browser = await playwright.chromium.launch({
-    executablePath: '/usr/bin/chromium-browser',
-    // headless: false,
-  });
-  const context= await browser.newContext();
-  const page = await context.newPage();
-
-  async function spyOnGraphqlResponse(key: string) {
+  async function spyOnGraphqlResponse(page: Page, key: string) {
     return page.waitForResponse(async response => {
       if (!/graphql$/.test(response.url())) {
         return false;
       }
-
       const body = await response.json();
       return 'data' in body && key in body.data;
     });
   }
 
-  async function login() {
+  async function login(page: Page) {
     await page.goto(URL_TOP_PAGE);
     await page.getByRole('link', { name: 'ログイン', exact: false }).first().click();
     logger.info('Clicked login button');
-
     await page.waitForURL(URL_LOGIN);
     await page.fill('input#loginId', username);
     await page.fill('input#password', password);
@@ -38,76 +61,78 @@ export async function TokyoGasScraper(
     logger.info('Submitted credentials');
   }
 
-  async function navigateToHourlyElectricityUsage() {
+  async function navigateToHourlyElectricityUsage(page: Page) {
     await page.goto(URL_ELECTRICITY_USAGE);
     logger.info('Navigated to Electricity Usage Page');
   }
 
-  async function interceptElectricityUsageResponse(date: string): Promise<Usage[]> {
-    const isHourlyElectricityUsage = (postData: { operationName: string }): postData is {
+  async function interceptElectricityUsageResponse(page: Page, date: string): Promise<Usage[]> {
+    const isHourlyElectricityUsage = (value: unknown): value is {
       operationName: 'HourlyElectricityUsage';
-      variables: {
-        targetDate: string | null;
+      variables: { targetDate: string | null };
+    } => {
+      if (!value || typeof value !== 'object') {
+        return false;
       }
-    } => postData.operationName === 'HourlyElectricityUsage';
+      const request = value as { operationName?: unknown; variables?: unknown };
+      return request.operationName === 'HourlyElectricityUsage'
+        && !!request.variables
+        && typeof request.variables === 'object'
+        && 'targetDate' in request.variables;
+    };
 
-    // intercept request and response
-    await page.route(/graphql$/, async (route) => {
-      // postData will not be null if it's /graphql
-      const postData = JSON.parse(route.request().postData()!) as { operationName: string };
-
+    await page.route(/graphql$/, async route => {
+      const rawPostData = route.request().postData();
+      if (!rawPostData) {
+        await route.continue();
+        return;
+      }
+      let postData: unknown;
+      try {
+        postData = JSON.parse(rawPostData);
+      } catch {
+        await route.continue();
+        return;
+      }
       if (!isHourlyElectricityUsage(postData)) {
         await route.continue();
-        return
+        return;
       }
 
       postData.variables.targetDate = date;
-      await route.continue({ postData });
-    })
-    const responsePromise = spyOnGraphqlResponse('hourlyElectricityUsage');
+      await route.continue({ postData: JSON.stringify(postData) });
+    });
+    const responsePromise = spyOnGraphqlResponse(page, 'hourlyElectricityUsage');
     logger.info('Set interceptor for request and response');
-
-    // clicking 'Hour' trigger the graphql API
-    await page.getByRole('button', { name: '時間' }).click();
-
-    // get the intercepted response body
-    const response = await responsePromise;
-    const body = await response.json() as { data: { hourlyElectricityUsage: any[] }};
-
+    const response = await triggerAndWaitForResponse(
+      responsePromise,
+      () => page.getByRole('button', { name: '時間' }).click(),
+    );
+    const body = await response.json() as { data: { hourlyElectricityUsage: any[] } };
     return body.data.hourlyElectricityUsage;
   }
 
   return {
     async verifyCredentials() {
-      await login();
-
-      const result = await Promise.race([
-        page.waitForURL(URL_DASHBOARD),
-        page.waitForSelector('text="「ログインID」もしくは「パスワード」が正しくありません。"'),
-      ]);
-
-      await browser.close();
-      logger.info('Closed browser');
-
-      return !result; // waitForUrl return nothing if it succeeds
+      return withBrowser(logger, async page => {
+        await login(page);
+        return Promise.race([
+          page.waitForURL(URL_DASHBOARD).then(() => true),
+          page.waitForSelector('text="「ログインID」もしくは「パスワード」が正しくありません。"')
+            .then(() => false),
+        ]);
+      });
     },
     async fetchElectricityUsage(date: string) {
-      await login();
-
-      await page.waitForURL(URL_DASHBOARD);
-      logger.info('Logged in to TokyoGas');
-
-      await navigateToHourlyElectricityUsage();
-
-      const data = await interceptElectricityUsageResponse(date);
-
-      // sort the data by date in ascending order
-      data.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-
-      await browser.close();
-      logger.info('Closed browser');
-
-      return data;
-    }
+      return withBrowser(logger, async page => {
+        await login(page);
+        await page.waitForURL(URL_DASHBOARD);
+        logger.info('Logged in to TokyoGas');
+        await navigateToHourlyElectricityUsage(page);
+        const data = await interceptElectricityUsageResponse(page, date);
+        data.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+        return data;
+      });
+    },
   };
 }

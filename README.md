@@ -26,8 +26,9 @@ statistics to the Energy dashboard.
 
    ![addon-store](assets/addon-store.png)
 4. Install the addon
-5. By default, the server will be hosted at http://homeassistant.local:8000. 
-   But you can also update the port in the Configuration tab.
+5. The scraper is available to Home Assistant at
+   `http://local-tokyo-gas-scraper:8000` on the internal add-on network. The
+   listening port can be changed in the add-on Configuration tab.
 
 ### Custom Component
 
@@ -37,7 +38,25 @@ statistics to the Energy dashboard.
 3. Navigate to `Settings` > `Devices & services` > `Add Integration`
 
    ![add-integration](assets/add-integration.png)
-4. Fill in the login credentials and the domain if you updated the setting
+4. Enter the scraper address and optional API token.
+
+## Configuration
+
+### HAOS Add-on
+
+Set the Tokyo Gas username and password, and optional API token, under
+**Settings → Add-ons → Tokyo Gas Scraper → Configuration**. The add-on reads
+these values from its Supervisor-managed `/data/options.json`.
+
+### Docker Compose
+
+Set `TOKYO_GAS_USERNAME` and `TOKYO_GAS_PASSWORD` in the environment when
+starting Compose. `TOKYO_GAS_API_TOKEN` is optional. `PORT`, `LOG_LEVEL`, and
+`TZ` default to `8000`, `info`, and `Asia/Tokyo`. The scraper is available to
+Home Assistant at `http://local-tokyo-gas-scraper:8000` on the internal Compose
+network; port 8000 is not published on the host. If Home Assistant runs in a
+separate Compose stack, attach it to this same Docker network so the alias
+resolves, and update the integration URL if you change `PORT`.
 
 ## Usage
 

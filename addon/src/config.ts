@@ -20,49 +20,63 @@ export type Config = {
 
 let options: Config | undefined = undefined;
 
-export function loadOptions(filePath = '/data/options.json'): Config {
-  if (!fs.existsSync(filePath)) {
-    throw new OptionsError('options.json is missing');
+export function loadOptions(
+  filePath = '/data/options.json',
+  env: NodeJS.ProcessEnv = process.env,
+): Config {
+  let parsed: Record<string, unknown> = {};
+  if (fs.existsSync(filePath)) {
+    let parsedValue: unknown;
+    try {
+      parsedValue = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    } catch {
+      throw new OptionsError('options.json is invalid JSON');
+    }
+    if (typeof parsedValue !== 'object' || parsedValue === null || Array.isArray(parsedValue)) {
+      throw new OptionsError('options.json must be a JSON object');
+    }
+    parsed = parsedValue as Record<string, unknown>;
   }
 
-  const content = fs.readFileSync(filePath, 'utf8');
-  let parsedValue: unknown;
-  try {
-    parsedValue = JSON.parse(content);
-  } catch {
-    throw new OptionsError('options.json is invalid JSON');
-  }
-  if (typeof parsedValue !== 'object' || parsedValue === null || Array.isArray(parsedValue)) {
-    throw new OptionsError('options.json must be a JSON object');
-  }
-  const parsed = parsedValue as Record<string, unknown>;
-  for (const key of ['username', 'password'] as const) {
-    if (typeof parsed[key] !== 'string' || !(parsed[key] as string).trim()) {
-      throw new OptionsError(`Missing required option: ${key}`);
+  const envValue = (key: string) => (env[key] ? env[key] : undefined);
+  const environmentUsername = envValue('TOKYO_GAS_USERNAME')?.trim();
+  const username = environmentUsername || parsed.username;
+  const password = envValue('TOKYO_GAS_PASSWORD') ?? parsed.password;
+  const environmentToken = envValue('TOKYO_GAS_API_TOKEN')?.trim();
+  const rawToken = environmentToken || parsed.api_token;
+  const rawPort = envValue('PORT');
+  const rawLogLevel = envValue('LOG_LEVEL');
+  let port: unknown = parsed.port ?? 8000;
+  if (rawPort !== undefined) {
+    if (!/^\d+$/.test(rawPort)) {
+      throw new OptionsError('Invalid option: port');
     }
+    port = Number(rawPort);
   }
-  if (parsed.api_token !== undefined && parsed.api_token !== null && typeof parsed.api_token !== 'string') {
-    throw new OptionsError('Invalid option: api_token');
-  }
-  if (parsed.port !== undefined && (typeof parsed.port !== 'number' || !Number.isInteger(parsed.port) || parsed.port < 1 || parsed.port > 65535)) {
+  if (typeof port !== 'number' || !Number.isInteger(port) || port < 1 || port > 65535) {
     throw new OptionsError('Invalid option: port');
   }
-  if (
-    parsed.log_level !== undefined
-    && (typeof parsed.log_level !== 'string' || !ALLOWED_LOG_LEVELS.has(parsed.log_level))
-  ) {
+  const logLevel = rawLogLevel ?? parsed.log_level ?? 'info';
+  if (typeof logLevel !== 'string' || !ALLOWED_LOG_LEVELS.has(logLevel)) {
     throw new OptionsError('Invalid option: log_level');
   }
-  const username = parsed.username as string;
-  const password = parsed.password as string;
-  const apiToken = typeof parsed.api_token === 'string' ? parsed.api_token.trim() : '';
+  if (typeof username !== 'string' || !username.trim()) {
+    throw new OptionsError('Missing required option: username');
+  }
+  if (typeof password !== 'string' || !password.trim()) {
+    throw new OptionsError('Missing required option: password');
+  }
+  if (rawToken !== undefined && rawToken !== null && typeof rawToken !== 'string') {
+    throw new OptionsError('Invalid option: api_token');
+  }
+  const apiToken = typeof rawToken === 'string' ? rawToken.trim() : '';
 
   return {
     username: username.trim(),
     password,
     ...(apiToken ? { api_token: apiToken } : {}),
-    port: typeof parsed.port === 'number' ? parsed.port : 8000,
-    log_level: typeof parsed.log_level === 'string' ? parsed.log_level as Config['log_level'] : 'info',
+    port,
+    log_level: logLevel as Config['log_level'],
   };
 }
 

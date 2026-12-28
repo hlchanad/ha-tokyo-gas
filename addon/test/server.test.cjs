@@ -6,6 +6,7 @@ const { PassThrough } = require('node:stream');
 const test = require('node:test');
 const { buildServer } = require('../dist/app');
 const { loadOptions } = require('../dist/config');
+const { triggerAndWaitForResponse, withBrowser } = require('../dist/tokyo-gas-scraper');
 
 const baseOptions = {
   username: 'user-secret',
@@ -33,9 +34,9 @@ test('loadOptions rejects blank required credentials without printing option val
     process.stdout.write = chunk => { stdout.push(String(chunk)); return true; };
     process.stderr.write = chunk => { stderr.push(String(chunk)); return true; };
     writeFileSync(file, JSON.stringify({ username: '  ', password: 'secret-pass' }));
-    assert.throws(() => loadOptions(file), /Missing required option: username/);
+    assert.throws(() => loadOptions(file, {}), /Missing required option: username/);
     writeFileSync(file, JSON.stringify({ username: 'secret-user', password: '  ' }));
-    assert.throws(() => loadOptions(file), /Missing required option: password/);
+    assert.throws(() => loadOptions(file, {}), /Missing required option: password/);
   } finally {
     process.stdout.write = oldWrite;
     process.stderr.write = oldErrWrite;
@@ -50,26 +51,98 @@ test('loadOptions sanitizes malformed options and constructs only validated fiel
   try {
     writeFileSync(file, '{"password":"parse-secret-sentinel"');
     assert.throws(() => loadOptions(file), error => {
+      assert.equal(error.name, 'OptionsError');
       assert.equal(error.message, 'options.json is invalid JSON');
       assert.doesNotMatch(error.message, /parse-secret-sentinel/);
       return true;
     });
     writeFileSync(file, JSON.stringify({ username: 'user', password: 'pass', api_token: 7 }));
-    assert.throws(() => loadOptions(file), { name: 'OptionsError', message: 'Invalid option: api_token' });
+    assert.throws(() => loadOptions(file, {}), { name: 'OptionsError', message: 'Invalid option: api_token' });
     writeFileSync(file, JSON.stringify({ username: 'user', password: 'pass', log_level: 'secret-level-sentinel' }));
-    assert.throws(() => loadOptions(file), error => {
+    assert.throws(() => loadOptions(file, {}), error => {
       assert.equal(error.name, 'OptionsError');
       assert.equal(error.message, 'Invalid option: log_level');
       assert.doesNotMatch(error.message, /secret-level-sentinel/);
       return true;
     });
     writeFileSync(file, JSON.stringify(['not', 'an', 'object']));
-    assert.throws(() => loadOptions(file), { message: 'options.json must be a JSON object' });
+    assert.throws(() => loadOptions(file, {}), { name: 'OptionsError', message: 'options.json must be a JSON object' });
     writeFileSync(file, JSON.stringify({
       username: ' user ', password: ' pass ', api_token: ' token ', ignored: 'extra',
     }));
-    assert.deepEqual(loadOptions(file), {
+    assert.deepEqual(loadOptions(file, {}), {
       username: 'user', password: ' pass ', api_token: 'token', port: 8000, log_level: 'info',
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('loadOptions uses Docker environment values when options.json is absent', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tokyo-gas-no-options-'));
+  const file = join(dir, 'missing-options.json');
+  try {
+    assert.deepEqual(loadOptions(file, {
+      TOKYO_GAS_USERNAME: ' env-user ',
+      TOKYO_GAS_PASSWORD: ' env pass ',
+      TOKYO_GAS_API_TOKEN: ' env-token ',
+      PORT: '8123',
+      LOG_LEVEL: 'debug',
+    }), {
+      username: 'env-user', password: ' env pass ', api_token: 'env-token', port: 8123, log_level: 'debug',
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('environment values override blank add-on options', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tokyo-gas-env-override-'));
+  const file = join(dir, 'options.json');
+  try {
+    writeFileSync(file, JSON.stringify({ username: '', password: '', api_token: '', port: 8000, log_level: 'info' }));
+    assert.deepEqual(loadOptions(file, {
+      TOKYO_GAS_USERNAME: 'env-user',
+      TOKYO_GAS_PASSWORD: 'env-password',
+      TOKYO_GAS_API_TOKEN: 'env-token',
+      PORT: '9000',
+      LOG_LEVEL: 'warn',
+    }), {
+      username: 'env-user', password: 'env-password', api_token: 'env-token', port: 9000, log_level: 'warn',
+    });
+    writeFileSync(file, JSON.stringify({ username: 'file-user', password: 'file-pass', api_token: 'file-token' }));
+    assert.equal(loadOptions(file, { TOKYO_GAS_API_TOKEN: '   ' }).api_token, 'file-token');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('loadOptions rejects invalid environment settings without leaking values', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tokyo-gas-invalid-env-'));
+  const file = join(dir, 'missing-options.json');
+  try {
+    for (const PORT of ['80abc', '99999']) {
+      assert.throws(() => loadOptions(file, {
+        TOKYO_GAS_USERNAME: 'user', TOKYO_GAS_PASSWORD: 'password-secret', PORT,
+      }), error => {
+        assert.equal(error.name, 'OptionsError');
+        assert.equal(error.message, 'Invalid option: port');
+        assert.doesNotMatch(error.message, /password-secret|80abc|99999/);
+        return true;
+      });
+    }
+    assert.throws(() => loadOptions(file, {
+      TOKYO_GAS_USERNAME: 'user',
+      TOKYO_GAS_PASSWORD: 'password-secret',
+      LOG_LEVEL: 'secret-log-level',
+    }), error => {
+      assert.equal(error.name, 'OptionsError');
+      assert.equal(error.message, 'Invalid option: log_level');
+      assert.doesNotMatch(error.message, /password-secret|secret-log-level/);
+      return true;
+    });
+    assert.throws(() => loadOptions(file, {}), {
+      name: 'OptionsError', message: 'Missing required option: username',
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -146,5 +219,111 @@ test('GET /electricity-usages returns sanitized scraper errors', async () => {
     assert.doesNotMatch(response.body, /password-secret|token-secret|secret\.invalid/);
   } finally {
     await server.close();
+  }
+});
+
+test('scrape requests run sequentially and a failure does not wedge the queue', async () => {
+  let concurrent = 0;
+  let maxConcurrent = 0;
+  let calls = 0;
+  const server = buildServer({ ...baseOptions, api_token: undefined }, async () => ({
+    verifyCredentials: async () => true,
+    fetchElectricityUsage: async () => {
+      calls += 1;
+      const call = calls;
+      concurrent += 1;
+      maxConcurrent = Math.max(maxConcurrent, concurrent);
+      await new Promise(resolve => setTimeout(resolve, 20));
+      concurrent -= 1;
+      if (call === 1) throw new Error('first scrape failed');
+      return [{ date: '2026-12-01', usage: 12 }];
+    },
+  }));
+  try {
+    const responses = await Promise.all([
+      server.inject('/electricity-usages?date=2026-12-01'),
+      server.inject('/electricity-usages?date=2026-12-02'),
+    ]);
+    assert.equal(maxConcurrent, 1);
+    assert.deepEqual(responses.map(response => response.statusCode), [502, 200]);
+    assert.equal(calls, 2);
+  } finally {
+    await server.close();
+  }
+});
+
+test('browser closes after context or page setup failures and preserves the original error', async () => {
+  const logs = [];
+  const logger = {
+    info: (...args) => logs.push(args),
+    error: (...args) => logs.push(args),
+  };
+  for (const failure of ['newContext', 'newPage']) {
+    let closeCalls = 0;
+    const browser = {
+      newContext: async () => {
+        if (failure === 'newContext') throw new Error('context secret sentinel');
+        return { newPage: async () => { throw new Error('page secret sentinel'); } };
+      },
+      close: async () => { closeCalls += 1; throw new Error('close secret sentinel'); },
+    };
+    await assert.rejects(
+      withBrowser(logger, async () => 'unused', async () => browser),
+      new RegExp(`${failure === 'newContext' ? 'context' : 'page'} secret sentinel`),
+    );
+    assert.equal(closeCalls, 1);
+  }
+  assert.doesNotMatch(JSON.stringify(logs), /page secret sentinel|close secret sentinel/);
+  assert.doesNotMatch(JSON.stringify(logs), /context secret sentinel/);
+  assert.match(JSON.stringify(logs), /Error/);
+});
+
+test('triggerAndWaitForResponse prevents unhandled rejection when click fails', async () => {
+  const unhandled = [];
+  const onUnhandled = reason => unhandled.push(reason);
+  process.on('unhandledRejection', onUnhandled);
+  try {
+    let rejectWait;
+    const responsePromise = new Promise((_resolve, reject) => { rejectWait = reject; });
+    await assert.rejects(
+      triggerAndWaitForResponse(responsePromise, async () => {
+        setImmediate(() => rejectWait(new Error('wait aborted after close')));
+        throw new Error('click failed');
+      }),
+      /click failed/,
+    );
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(unhandled.length, 0);
+  } finally {
+    process.off('unhandledRejection', onUnhandled);
+  }
+});
+
+test('valid env overrides supersede stale invalid values in options.json', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tokyo-gas-options-'));
+  const file = join(dir, 'options.json');
+  try {
+    writeFileSync(file, JSON.stringify({
+      username: 123,
+      password: 456,
+      api_token: 789,
+      port: 'stale-port',
+      log_level: 'stale-level',
+    }));
+    assert.deepEqual(loadOptions(file, {
+      TOKYO_GAS_USERNAME: ' env-user ',
+      TOKYO_GAS_PASSWORD: ' env-pass ',
+      TOKYO_GAS_API_TOKEN: ' env-token ',
+      PORT: '8081',
+      LOG_LEVEL: 'debug',
+    }), {
+      username: 'env-user',
+      password: ' env-pass ',
+      api_token: 'env-token',
+      port: 8081,
+      log_level: 'debug',
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
