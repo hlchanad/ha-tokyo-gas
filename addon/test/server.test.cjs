@@ -155,6 +155,28 @@ test('POST /login returns 204, 401, and sanitized 502 outcomes', async () => {
   const failed = buildServer(baseOptions, async () => { throw new Error('password-secret https://secret.invalid'); });
   try {
     assert.equal((await valid.inject({ method: 'POST', url: '/login', headers: { authorization: 'Bearer token-secret' } })).statusCode, 204);
+    assert.equal((await valid.inject({
+      method: 'POST',
+      url: '/login',
+      headers: { authorization: 'Bearer token-secret', 'content-type': 'application/json' },
+      payload: '{}',
+    })).statusCode, 204);
+    assert.equal((await valid.inject({
+      method: 'POST',
+      url: '/login',
+      headers: { authorization: 'Bearer token-secret', 'content-type': 'application/octet-stream' },
+    })).statusCode, 204);
+    assert.equal((await valid.inject({
+      method: 'POST',
+      url: '/login',
+      headers: { 'content-type': 'application/octet-stream' },
+    })).statusCode, 401);
+    assert.equal((await valid.inject({
+      method: 'POST',
+      url: '/login',
+      headers: { authorization: 'Bearer token-secret', 'content-type': 'application/octet-stream' },
+      payload: Buffer.from('unexpected'),
+    })).statusCode, 415);
     assert.equal((await invalid.inject({ method: 'POST', url: '/login', headers: { authorization: 'Bearer token-secret' } })).statusCode, 401);
     const response = await failed.inject({ method: 'POST', url: '/login', headers: { authorization: 'Bearer token-secret' } });
     assert.equal(response.statusCode, 502);
