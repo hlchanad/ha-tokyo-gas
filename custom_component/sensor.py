@@ -43,7 +43,7 @@ class TokyoGasSensor(SensorEntity):
     ):
         self.entity_description = entity_description
         self._attr_unique_id = f"{entry_id}_{entity_description.key}"
-        self.entity_id = f"{DOMAIN}.{self._attr_unique_id}"
+        self.entity_id = f"sensor.{self._attr_unique_id.lower()}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, self._attr_unique_id)},
             entry_type=DeviceEntryType.SERVICE,

@@ -33,7 +33,7 @@ async def test_fetch_creates_issue_when_scheduled_api_returns_none():
 async def test_fetch_skips_when_manual_none_or_all_null():
     """Manual failures and all-null payloads skip insertion without issues."""
     meta = mod.StatisticMeta(id="stat", name="Gas")
-    for payload in [None, [{"date": datetime(2026, 12, 1), "usage": 0}]]:
+    for payload in [None, [{"date": datetime(2026, 12, 1), "usage": None}]]:
         client = SimpleNamespace(fetch_electricity_usage=AsyncMock(return_value=payload))
         with (
             patch.object(mod, "async_get_clientsession", return_value=None),
@@ -48,16 +48,19 @@ async def test_fetch_skips_when_manual_none_or_all_null():
 
 
 async def test_fetch_inserts_non_empty_usage_rows():
-    """Valid non-zero usage rows are forwarded to insert_statistics."""
-    rows = [{"date": datetime(2026, 12, 1), "usage": 5.5}]
-    client = SimpleNamespace(fetch_electricity_usage=AsyncMock(return_value=rows))
-    meta = mod.StatisticMeta(id="stat", name="Gas")
-    with (
-        patch.object(mod, "async_get_clientsession", return_value=None),
-        patch.object(mod, "insert_statistics", new_callable=AsyncMock) as insert,
-    ):
-        await getattr(mod, "_fetch_electricity_usages")(None, client, meta, 1)
-    insert.assert_awaited_once()
+    """Valid zero and positive usage rows are forwarded to insert_statistics."""
+    for rows in [
+        [{"date": datetime(2026, 12, 1), "usage": 0.0}],
+        [{"date": datetime(2026, 12, 1), "usage": 5.5}],
+    ]:
+        client = SimpleNamespace(fetch_electricity_usage=AsyncMock(return_value=rows))
+        meta = mod.StatisticMeta(id="stat", name="Gas")
+        with (
+            patch.object(mod, "async_get_clientsession", return_value=None),
+            patch.object(mod, "insert_statistics", new_callable=AsyncMock) as insert,
+        ):
+            await getattr(mod, "_fetch_electricity_usages")(None, client, meta, 1)
+        insert.assert_awaited_once()
 
 
 async def test_service_handler_validates_missing_dependencies():

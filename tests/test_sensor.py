@@ -14,6 +14,7 @@ async def test_sensor_setup_registers_statistic_id_entity():
     add_entities.assert_called_once()
     sensor = add_entities.call_args.args[0][0]
     assert isinstance(sensor, TokyoGasSensor)
+    assert sensor.entity_id == "sensor.abc123_electricity_usage_stat_id"
     assert sensor.native_value if hasattr(sensor, "native_value") else getattr(
         sensor, "_attr_native_value"
     ) == "tokyo_gas:abc123_electricity_usage"

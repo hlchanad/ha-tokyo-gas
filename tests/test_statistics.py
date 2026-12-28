@@ -16,9 +16,13 @@ async def test_insert_statistics_skips_empty_usages():
 
 
 async def test_insert_statistics_seeds_sum_and_metadata():
-    """Existing cumulative sum seeds the new rows and metadata is complete."""
+    """Existing cumulative sum seeds the new rows and preserves zero usage."""
     prior = {"sum": 8.0}
-    usages = [{"date": datetime(2026, 12, 1), "usage": 2.5}]
+    usages = [
+        {"date": datetime(2026, 12, 1), "usage": 0.0},
+        {"date": datetime(2026, 12, 2), "usage": 2.5},
+        {"date": datetime(2026, 12, 3), "usage": None},
+    ]
     with (
         patch.object(
             statistics,
@@ -31,7 +35,10 @@ async def test_insert_statistics_seeds_sum_and_metadata():
         await statistics.insert_statistics(None, "stat", "Name", usages, "kWh")
     metadata = add.call_args.kwargs["metadata"]
     records = add.call_args.kwargs["statistics"]
-    assert records[0]["sum"] == 10.5
+    assert len(records) == 2
+    assert records[0]["state"] == 0.0
+    assert records[0]["sum"] == 8.0
+    assert records[1]["sum"] == 10.5
     assert metadata["mean_type"] == statistics.StatisticMeanType.NONE
     assert metadata["unit_class"] == "energy"
     assert metadata["has_sum"] is True

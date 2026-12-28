@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.entity_registry import RegistryEntry
 from homeassistant.helpers.issue_registry import IssueSeverity, async_create_issue
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, STAT_ELECTRICITY_USAGE
 from .statistics import insert_statistics
@@ -34,7 +35,7 @@ async def _fetch_electricity_usages(
 ):
     """Main logic for fetching and inserting historical electricity usages"""
 
-    date = datetime.today() - timedelta(days=delta_days)
+    date = dt_util.now() - timedelta(days=delta_days)
 
     usages = await tokyo_gas.fetch_electricity_usage(
         session=async_get_clientsession(hass),
@@ -59,7 +60,7 @@ async def _fetch_electricity_usages(
 
         return
 
-    is_any_non_null_usage = len(list(filter(lambda record: record["usage"], usages))) > 0
+    is_any_non_null_usage = any(record["usage"] is not None for record in usages)
     if not is_any_non_null_usage:
         _LOGGER.info("Skip inserting statistics because all usage are null")
         return
