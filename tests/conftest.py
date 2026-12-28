@@ -109,6 +109,7 @@ if importlib.util.find_spec("homeassistant") is None:
 
     helpers.issue_registry.IssueSeverity = IssueSeverity
     helpers.issue_registry.async_create_issue = lambda **_kwargs: None
+    helpers.issue_registry.async_delete_issue = lambda **_kwargs: None
 
     selector = module("homeassistant.helpers.selector")
 
@@ -165,6 +166,8 @@ if importlib.util.find_spec("homeassistant") is None:
     recorder.models.StatisticMetaData = StatisticMetaData
     recorder.statistics = module("homeassistant.components.recorder.statistics")
     recorder.statistics.async_add_external_statistics = lambda *_args, **_kwargs: None
+    recorder.statistics.get_last_statistics = lambda *_args, **_kwargs: {}
+    recorder.statistics.statistics_during_period = lambda *_args, **_kwargs: {}
     sensor = module("homeassistant.components.sensor")
 
     class SensorEntity:
