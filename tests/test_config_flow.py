@@ -13,6 +13,8 @@ def make_flow(entries=None):
     """Create a config flow bound to a minimal hass object."""
     flow = flow_mod.TokyoGasConfigFlow()
     flow.hass = SimpleNamespace()
+    setattr(flow, "flow_id", "test-flow")
+    setattr(flow, "handler", "tokyo_gas")
     setattr(flow, "_async_current_entries", Mock(return_value=list(entries or [])))
     setattr(flow, "async_set_unique_id", AsyncMock())
     setattr(flow, "_abort_if_unique_id_configured", Mock())
@@ -135,7 +137,8 @@ async def test_duplicate_scraper_url_aborts_on_user_and_reconfigure():
             "domain": "http://localhost:8000",
             "trigger_time": "14:00:00",
         })
-    assert dup == {"type": "abort", "reason": "already_configured"}
+    assert dup["type"] == "abort"
+    assert dup["reason"] == "already_configured"
 
     reconfig_flow = make_flow(
         entries=[
@@ -156,4 +159,5 @@ async def test_duplicate_scraper_url_aborts_on_user_and_reconfigure():
             "domain": "http://other:8000/",
             "trigger_time": "14:00:00",
         })
-    assert conflict == {"type": "abort", "reason": "already_configured"}
+    assert conflict["type"] == "abort"
+    assert conflict["reason"] == "already_configured"
