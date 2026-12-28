@@ -108,7 +108,7 @@ export async function TokyoGasScraper(
       responsePromise,
       () => page.getByRole('button', { name: '時間' }).click(),
     );
-    const body = await response.json() as { data: { hourlyElectricityUsage: any[] } };
+    const body = await response.json() as { data: { hourlyElectricityUsage: Usage[] } };
     return body.data.hourlyElectricityUsage;
   }
 

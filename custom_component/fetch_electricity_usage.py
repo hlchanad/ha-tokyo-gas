@@ -91,9 +91,17 @@ async def handle_service_fetch_electricity_usage(call: ServiceCall):
         )
 
     # Prepare variables for fetching electricity usages
-    config_entry: ConfigEntry = call.hass.config_entries.async_get_entry(entry.config_entry_id)
-    tokyo_gas = call.hass.data.get(DOMAIN)[entry.config_entry_id]["tokyo_gas"]
-    statistic_id = call.hass.states.get(entity_id).state
+    config_entry = call.hass.config_entries.async_get_entry(entry.config_entry_id)
+    if config_entry is None:
+        raise ValueError("Failed to find config entry for TokyoGas integration")
+    domain_data = call.hass.data.get(DOMAIN)
+    if not domain_data or entry.config_entry_id not in domain_data:
+        raise ValueError("TokyoGas integration is not initialized for this entry")
+    state = call.hass.states.get(entity_id)
+    if state is None:
+        raise ValueError(f"Entity state not found for {entity_id}")
+    tokyo_gas = domain_data[entry.config_entry_id]["tokyo_gas"]
+    statistic_id = state.state
 
     await _fetch_electricity_usages(
         hass=call.hass,

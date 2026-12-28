@@ -39,7 +39,7 @@ class TokyoGasSensor(SensorEntity):
             self,
             entry_id: str,
             entity_description: SensorEntityDescription,
-            value: str = None,
+            value: str | None = None,
     ):
         self.entity_description = entity_description
         self._attr_unique_id = f"{entry_id}_{entity_description.key}"
