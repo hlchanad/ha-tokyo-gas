@@ -18,7 +18,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, STAT_ELECTRICITY_USAGE
 from .statistics import insert_statistics
-from .tokyo_gas import TokyoGas
+from .tokyo_gas import TokyoGas, Usage
 from .util import get_statistic_id, get_statistic_name_for_electricity_usage
 
 _LOGGER = logging.getLogger(__name__)
@@ -47,22 +47,14 @@ def _report_fetch_issue(
     )
 
 
-async def _fetch_electricity_usages(
+async def _apply_usage_results(
         hass: HomeAssistant,
-        tokyo_gas: TokyoGas,
         statistic_meta: StatisticMeta,
-        delta_days: int,
-        report_issues: bool = False
-):
-    """Main logic for fetching and inserting historical electricity usages"""
-
-    date = dt_util.now() - timedelta(days=delta_days)
-
-    usages = await tokyo_gas.fetch_electricity_usage(
-        session=async_get_clientsession(hass),
-        date=date,
-    )
-
+        usages: list[Usage] | None,
+        label: str,
+        report_issues: bool = False,
+) -> None:
+    """Validate, insert, and manage Repair issues for fetched usage rows."""
     if usages is None:
         # usages will be None if fail to fetch API
         if report_issues:
@@ -98,7 +90,7 @@ async def _fetch_electricity_usages(
     except Exception as error:
         _LOGGER.error(
             "Failed to insert statistics for %s (%s)",
-            date.date(),
+            label,
             type(error).__name__,
         )
         if report_issues:
@@ -112,7 +104,32 @@ async def _fetch_electricity_usages(
 
     async_delete_issue(hass=hass, domain=DOMAIN, issue_id=statistic_meta["id"])
 
-    _LOGGER.info("added historical data for %s", date.date())
+    _LOGGER.info("added historical data for %s", label)
+
+
+async def _fetch_electricity_usages(
+        hass: HomeAssistant,
+        tokyo_gas: TokyoGas,
+        statistic_meta: StatisticMeta,
+        delta_days: int,
+        report_issues: bool = False
+):
+    """Main logic for fetching and inserting historical electricity usages"""
+
+    date = dt_util.now() - timedelta(days=delta_days)
+
+    usages = await tokyo_gas.fetch_electricity_usage(
+        session=async_get_clientsession(hass),
+        date=date,
+    )
+
+    await _apply_usage_results(
+        hass=hass,
+        statistic_meta=statistic_meta,
+        usages=usages,
+        label=str(date.date()),
+        report_issues=report_issues,
+    )
 
 
 async def handle_service_fetch_electricity_usage(call: ServiceCall):
@@ -121,8 +138,11 @@ async def handle_service_fetch_electricity_usage(call: ServiceCall):
     # Service Call args
     entity_id = call.data["statistic"]
     delta_days = int(call.data["delta_days"])
-    end_delta_days_raw = call.data.get("end_delta_days")
-    end_delta_days = delta_days if end_delta_days_raw is None else int(end_delta_days_raw)
+    end_delta_days = (
+        delta_days
+        if call.data.get("end_delta_days") is None
+        else int(call.data["end_delta_days"])
+    )
     if end_delta_days < 1 or delta_days < end_delta_days:
         raise ValueError("end_delta_days must be between 1 and delta_days")
 
@@ -151,12 +171,27 @@ async def handle_service_fetch_electricity_usage(call: ServiceCall):
         name=get_statistic_name_for_electricity_usage(config_entry),
     )
 
-    for offset in range(delta_days, end_delta_days - 1, -1):
+    if delta_days > end_delta_days:
+        now = dt_util.now()
+        start_date = now - timedelta(days=delta_days)
+        end_date = now - timedelta(days=end_delta_days)
+        await _apply_usage_results(
+            hass=call.hass,
+            statistic_meta=meta,
+            usages=await tokyo_gas.fetch_electricity_usage_range(
+                session=async_get_clientsession(call.hass),
+                start_date=start_date,
+                end_date=end_date,
+            ),
+            label=f"{start_date.date()} to {end_date.date()}",
+            report_issues=False,
+        )
+    else:
         await _fetch_electricity_usages(
             hass=call.hass,
             tokyo_gas=tokyo_gas,
             statistic_meta=meta,
-            delta_days=offset,
+            delta_days=delta_days,
             report_issues=False,
         )
 

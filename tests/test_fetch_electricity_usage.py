@@ -180,10 +180,11 @@ async def test_service_handler_validates_missing_dependencies():
 
 
 async def test_service_and_schedule_handlers_dispatch_fetch():
-    """Service handler supports single day and oldest-to-newest range backfills."""
+    """Service handler uses single range call for multi-day and single-day helper otherwise."""
     reg_entry = SimpleNamespace(config_entry_id="entry1")
     cfg = SimpleNamespace(entry_id="entry1", data={})
-    client = object()
+    rows = [{"date": datetime(2026, 12, 1), "usage": 4.2}]
+    client = SimpleNamespace(fetch_electricity_usage_range=AsyncMock(return_value=rows))
     hass = SimpleNamespace(
         data={
             "entity_registry": Mock(async_get=lambda _e: reg_entry),
@@ -196,14 +197,26 @@ async def test_service_and_schedule_handlers_dispatch_fetch():
         hass=hass,
         data={"statistic": "sensor.gas", "delta_days": 3, "end_delta_days": 1},
     )
-    with patch.object(mod, "_fetch_electricity_usages", new_callable=AsyncMock) as fetch:
+    single_call = SimpleNamespace(
+        hass=hass,
+        data={"statistic": "sensor.gas", "delta_days": 2},
+    )
+    with (
+        patch.object(mod, "async_get_clientsession", return_value=None),
+        patch.object(mod, "async_delete_issue") as delete_issue,
+        patch.object(mod, "insert_statistics", new_callable=AsyncMock) as insert,
+        patch.object(mod, "_fetch_electricity_usages", new_callable=AsyncMock) as fetch,
+    ):
         await mod.handle_service_fetch_electricity_usage(range_call)
+        await mod.handle_service_fetch_electricity_usage(single_call)
         schedule = mod.create_schedule_handler_for_fetch_electricity_usage(hass, cfg, client)
         await schedule(datetime(2026, 12, 2))
-    assert [call.kwargs["delta_days"] for call in fetch.call_args_list] == [3, 2, 1, 1]
-    assert [call.kwargs["report_issues"] for call in fetch.call_args_list] == [
-        False,
-        False,
-        False,
-        True,
-    ]
+    client.fetch_electricity_usage_range.assert_awaited_once()
+    call_kwargs = client.fetch_electricity_usage_range.call_args.kwargs
+    assert (call_kwargs["end_date"].date() - call_kwargs["start_date"].date()).days == 2
+    insert.assert_awaited_once()
+    delete_issue.assert_called_once_with(
+        hass=hass, domain=DOMAIN, issue_id="tokyo_gas:entry1_electricity_usage"
+    )
+    assert [call.kwargs["delta_days"] for call in fetch.call_args_list] == [2, 1]
+    assert [call.kwargs["report_issues"] for call in fetch.call_args_list] == [False, True]

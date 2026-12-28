@@ -18,10 +18,15 @@ describe('Tokyo Gas add-on', () => {
     log_level: 'info',
   };
 
-  function makeScraper(verifyCredentials = true, usages = [{ date: '2026-12-01', usage: 12 }]) {
+  function makeScraper(
+    verifyCredentials = true,
+    usages = [{ date: '2026-12-01', usage: 12 }],
+    onRange?: (dates: string[]) => Promise<unknown[]>,
+  ) {
     return async () => ({
       verifyCredentials: async () => verifyCredentials,
       fetchElectricityUsage: async () => usages,
+      fetchElectricityUsageRange: async (dates: string[]) => (onRange ? onRange(dates) : usages),
     });
   }
 
@@ -234,6 +239,47 @@ describe('Tokyo Gas add-on', () => {
     }
   });
 
+  it('GET /electricity-usages supports date ranges and validates range constraints', async () => {
+    const receivedRanges: string[][] = [];
+    const server = buildServer(
+      { ...baseOptions, api_token: undefined },
+      makeScraper(true, [{ date: '2026-12-01', usage: 12 }], async dates => {
+        receivedRanges.push(dates);
+        return dates.map((date, idx) => ({ date: `${date}T00:00:00+09:00`, usage: idx + 1 }));
+      }),
+    );
+    try {
+      const ok = await server.inject('/electricity-usages?start_date=2026-12-01&end_date=2026-12-03');
+      assert.equal(ok.statusCode, 200);
+      assert.deepEqual(receivedRanges, [['2026-12-01', '2026-12-02', '2026-12-03']]);
+      assert.equal(ok.json().length, 3);
+
+      const maxOk = await server.inject('/electricity-usages?start_date=2026-01-01&end_date=2026-03-31');
+      assert.equal(maxOk.statusCode, 200);
+      assert.equal(receivedRanges[1]?.length, 90);
+
+      for (const query of [
+        'date=2026-12-01&start_date=2026-12-01',
+        'date=2026-12-01&start_date=2026-12-01&end_date=2026-12-02',
+        'start_date=2026-12-01',
+        'end_date=2026-12-03',
+        'start_date=2026-02-30&end_date=2026-03-01',
+        'start_date=2026-12-01&end_date=2026-02-30',
+        'start_date=2026-12-03&end_date=2026-12-01',
+        'start_date=2026-01-01&end_date=2026-04-01',
+      ]) {
+        assert.equal((await server.inject(`/electricity-usages?${query}`)).statusCode, 400, query);
+      }
+
+      const tooLarge = await server.inject('/electricity-usages?start_date=2026-01-01&end_date=2026-04-01');
+      assert.deepEqual(tooLarge.json(), { error: 'date_range_too_large' });
+      const reversed = await server.inject('/electricity-usages?start_date=2026-12-03&end_date=2026-12-01');
+      assert.deepEqual(reversed.json(), { error: 'invalid_date_range' });
+    } finally {
+      await server.close();
+    }
+  });
+
   it('GET /electricity-usages returns sanitized scraper errors', async () => {
     const server = buildServer({ ...baseOptions, api_token: undefined }, async () => { throw new Error('password-secret https://secret.invalid'); });
     try {
@@ -262,6 +308,7 @@ describe('Tokyo Gas add-on', () => {
         if (call === 1) throw new Error('first scrape failed');
         return [{ date: '2026-12-01', usage: 12 }];
       },
+      fetchElectricityUsageRange: async () => [{ date: '2026-12-01', usage: 12 }],
     }));
     try {
       const responses = await Promise.all([

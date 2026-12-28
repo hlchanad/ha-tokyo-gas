@@ -66,50 +66,69 @@ export async function TokyoGasScraper(
     logger.info('Navigated to Electricity Usage Page');
   }
 
-  async function interceptElectricityUsageResponse(page: Page, date: string): Promise<Usage[]> {
-    const isHourlyElectricityUsage = (value: unknown): value is {
-      operationName: 'HourlyElectricityUsage';
-      variables: { targetDate: string | null };
-    } => {
-      if (!value || typeof value !== 'object') {
-        return false;
-      }
-      const request = value as { operationName?: unknown; variables?: unknown };
-      return request.operationName === 'HourlyElectricityUsage'
-        && !!request.variables
-        && typeof request.variables === 'object'
-        && 'targetDate' in request.variables;
-    };
+  const isHourlyElectricityUsage = (value: unknown): value is {
+    operationName: 'HourlyElectricityUsage';
+    variables: { targetDate: string | null };
+  } => {
+    if (!value || typeof value !== 'object') {
+      return false;
+    }
+    const request = value as { operationName?: unknown; variables?: unknown };
+    return request.operationName === 'HourlyElectricityUsage'
+      && !!request.variables
+      && typeof request.variables === 'object'
+      && 'targetDate' in request.variables;
+  };
 
-    await page.route(/graphql$/, async route => {
-      const rawPostData = route.request().postData();
-      if (!rawPostData) {
-        await route.continue();
-        return;
-      }
-      let postData: unknown;
-      try {
-        postData = JSON.parse(rawPostData);
-      } catch {
-        await route.continue();
-        return;
-      }
-      if (!isHourlyElectricityUsage(postData)) {
-        await route.continue();
-        return;
+  async function fetchElectricityUsageRange(dates: string[]): Promise<Usage[]> {
+    if (dates.length === 0) {
+      return [];
+    }
+    return withBrowser(logger, async page => {
+      await login(page);
+      await page.waitForURL(URL_DASHBOARD);
+      logger.info('Logged in to TokyoGas');
+      await navigateToHourlyElectricityUsage(page);
+
+      let currentTargetDate = dates[0];
+      await page.route(/graphql$/, async route => {
+        const rawPostData = route.request().postData();
+        if (!rawPostData) {
+          await route.continue();
+          return;
+        }
+        let postData: unknown;
+        try {
+          postData = JSON.parse(rawPostData);
+        } catch {
+          await route.continue();
+          return;
+        }
+        if (!isHourlyElectricityUsage(postData)) {
+          await route.continue();
+          return;
+        }
+
+        postData.variables.targetDate = currentTargetDate;
+        await route.continue({ postData: JSON.stringify(postData) });
+      });
+
+      const allRows: Usage[] = [];
+      for (const date of dates) {
+        currentTargetDate = date;
+        const responsePromise = spyOnGraphqlResponse(page, 'hourlyElectricityUsage');
+        logger.info('Set interceptor for request and response');
+        const response = await triggerAndWaitForResponse(
+          responsePromise,
+          () => page.getByRole('button', { name: '時間' }).click(),
+        );
+        const body = await response.json() as { data: { hourlyElectricityUsage: Usage[] } };
+        allRows.push(...body.data.hourlyElectricityUsage);
       }
 
-      postData.variables.targetDate = date;
-      await route.continue({ postData: JSON.stringify(postData) });
+      allRows.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+      return allRows;
     });
-    const responsePromise = spyOnGraphqlResponse(page, 'hourlyElectricityUsage');
-    logger.info('Set interceptor for request and response');
-    const response = await triggerAndWaitForResponse(
-      responsePromise,
-      () => page.getByRole('button', { name: '時間' }).click(),
-    );
-    const body = await response.json() as { data: { hourlyElectricityUsage: Usage[] } };
-    return body.data.hourlyElectricityUsage;
   }
 
   return {
@@ -123,16 +142,9 @@ export async function TokyoGasScraper(
         ]);
       });
     },
-    async fetchElectricityUsage(date: string) {
-      return withBrowser(logger, async page => {
-        await login(page);
-        await page.waitForURL(URL_DASHBOARD);
-        logger.info('Logged in to TokyoGas');
-        await navigateToHourlyElectricityUsage(page);
-        const data = await interceptElectricityUsageResponse(page, date);
-        data.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-        return data;
-      });
+    fetchElectricityUsage(date: string) {
+      return fetchElectricityUsageRange([date]);
     },
+    fetchElectricityUsageRange,
   };
 }
