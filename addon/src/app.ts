@@ -57,20 +57,38 @@ export function buildServer(
     });
   }
 
-  fastify.post('/login', async (_request, reply) => {
-    try {
-      const valid = await withScrapeLock(async () => {
-        const scraper = await createScraper(options.username, options.password, fastify.log);
-        return scraper.verifyCredentials();
-      });
-      if (!valid) {
-        return reply.code(401).send({ error: 'invalid_credentials' });
+  fastify.register(async (loginRoutes) => {
+    loginRoutes.addContentTypeParser(
+      'application/octet-stream',
+      { parseAs: 'buffer' },
+      (_request, body, done) => {
+        if ((body as Buffer).length > 0) {
+          const error = Object.assign(
+            new Error('Unsupported Media Type: application/octet-stream'),
+            { statusCode: 415, code: 'FST_ERR_CTP_INVALID_MEDIA_TYPE' },
+          );
+          done(error);
+          return;
+        }
+        done(null, undefined);
+      },
+    );
+
+    loginRoutes.post('/login', async (_request, reply) => {
+      try {
+        const valid = await withScrapeLock(async () => {
+          const scraper = await createScraper(options.username, options.password, fastify.log);
+          return scraper.verifyCredentials();
+        });
+        if (!valid) {
+          return reply.code(401).send({ error: 'invalid_credentials' });
+        }
+        return reply.code(204).send();
+      } catch (error) {
+        fastify.log.error({ err: { name: error instanceof Error ? error.name : 'Error' } }, 'Login scrape failed');
+        return reply.code(502).send({ error: 'scrape_failed' });
       }
-      return reply.code(204).send();
-    } catch (error) {
-      fastify.log.error({ err: { name: error instanceof Error ? error.name : 'Error' } }, 'Login scrape failed');
-      return reply.code(502).send({ error: 'scrape_failed' });
-    }
+    });
   });
 
   fastify.get('/electricity-usages', {

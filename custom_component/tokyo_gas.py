@@ -40,6 +40,7 @@ class TokyoGas:
         async with session.post(
                 url=f"{self._domain}/login",
                 headers=self._headers(),
+                json={},
                 timeout=aiohttp.ClientTimeout(total=60),
         ) as response:
             _LOGGER.info("Login result, status: %s", response.status)
