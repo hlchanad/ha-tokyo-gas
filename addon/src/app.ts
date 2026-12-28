@@ -16,6 +16,13 @@ export function buildServer(
   createScraper: CreateScraper,
   loggerStream?: NodeJS.WritableStream,
 ): FastifyInstance {
+  let scrapeQueue: Promise<void> = Promise.resolve();
+  const withScrapeLock = <T>(operation: () => Promise<T>): Promise<T> => {
+    const current = scrapeQueue.then(operation, operation);
+    scrapeQueue = current.then(() => undefined, () => undefined);
+    return current;
+  };
+
   const fastify = Fastify({
     ajv: { customOptions: { removeAdditional: false } },
     logger: {
@@ -52,8 +59,11 @@ export function buildServer(
 
   fastify.post('/login', async (_request, reply) => {
     try {
-      const scraper = await createScraper(options.username, options.password, fastify.log);
-      if (!await scraper.verifyCredentials()) {
+      const valid = await withScrapeLock(async () => {
+        const scraper = await createScraper(options.username, options.password, fastify.log);
+        return scraper.verifyCredentials();
+      });
+      if (!valid) {
         return reply.code(401).send({ error: 'invalid_credentials' });
       }
       return reply.code(204).send();
@@ -79,8 +89,10 @@ export function buildServer(
       return reply.code(400).send({ error: 'invalid_date' });
     }
     try {
-      const scraper = await createScraper(options.username, options.password, fastify.log);
-      return await scraper.fetchElectricityUsage(date);
+      return await withScrapeLock(async () => {
+        const scraper = await createScraper(options.username, options.password, fastify.log);
+        return scraper.fetchElectricityUsage(date);
+      });
     } catch (error) {
       fastify.log.error({ err: { name: error instanceof Error ? error.name : 'Error' } }, 'Usage scrape failed');
       return reply.code(502).send({ error: 'scrape_failed' });
