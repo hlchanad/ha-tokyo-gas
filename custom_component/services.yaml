@@ -1,7 +1,7 @@
 fetch_electricity_usage:
   description: |
     Fetch the electricity usage from Tokyo Gas API. Note that it cannot fetch
-    realtime data.
+    realtime data. Later cumulative sums are recalculated automatically.
   fields:
     statistic:
       required: true
@@ -16,7 +16,19 @@ fetch_electricity_usage:
       selector:
         number:
           min: 1
-          max: 14
+          max: 90
+          step: 1
+          unit_of_measurement: day(s)
+          mode: slider
+    end_delta_days:
+      required: false
+      description: |
+        Optional ending offset (inclusive, must be <= delta_days) to backfill a
+        contiguous date range from oldest to newest.
+      selector:
+        number:
+          min: 1
+          max: 90
           step: 1
           unit_of_measurement: day(s)
           mode: slider

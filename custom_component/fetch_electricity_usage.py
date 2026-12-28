@@ -9,7 +9,11 @@ from homeassistant.const import UnitOfEnergy
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.entity_registry import RegistryEntry
-from homeassistant.helpers.issue_registry import IssueSeverity, async_create_issue
+from homeassistant.helpers.issue_registry import (
+    IssueSeverity,
+    async_create_issue,
+    async_delete_issue,
+)
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, STAT_ELECTRICITY_USAGE
@@ -72,6 +76,7 @@ async def _fetch_electricity_usages(
         usages=usages,
         unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
     )
+    async_delete_issue(hass=hass, domain=DOMAIN, issue_id=statistic_meta["id"])
 
     _LOGGER.info("added historical data for %s", date.date())
 
@@ -81,7 +86,11 @@ async def handle_service_fetch_electricity_usage(call: ServiceCall):
 
     # Service Call args
     entity_id = call.data["statistic"]
-    delta_days = call.data["delta_days"]
+    delta_days = int(call.data["delta_days"])
+    end_delta_days_raw = call.data.get("end_delta_days")
+    end_delta_days = delta_days if end_delta_days_raw is None else int(end_delta_days_raw)
+    if end_delta_days < 1 or delta_days < end_delta_days:
+        raise ValueError("end_delta_days must be between 1 and delta_days")
 
     # Get config_entry from hass
     entry: RegistryEntry | None = call.hass.data["entity_registry"].async_get(entity_id)
@@ -103,17 +112,19 @@ async def handle_service_fetch_electricity_usage(call: ServiceCall):
         raise ValueError(f"Entity state not found for {entity_id}")
     tokyo_gas = domain_data[entry.config_entry_id]["tokyo_gas"]
     statistic_id = state.state
-
-    await _fetch_electricity_usages(
-        hass=call.hass,
-        tokyo_gas=tokyo_gas,
-        statistic_meta=StatisticMeta(
-            id=statistic_id,
-            name=get_statistic_name_for_electricity_usage(config_entry)
-        ),
-        delta_days=delta_days,
-        report_issues=False,
+    meta = StatisticMeta(
+        id=statistic_id,
+        name=get_statistic_name_for_electricity_usage(config_entry),
     )
+
+    for offset in range(delta_days, end_delta_days - 1, -1):
+        await _fetch_electricity_usages(
+            hass=call.hass,
+            tokyo_gas=tokyo_gas,
+            statistic_meta=meta,
+            delta_days=offset,
+            report_issues=False,
+        )
 
 
 def create_schedule_handler_for_fetch_electricity_usage(
