@@ -46,6 +46,8 @@ if importlib.util.find_spec("homeassistant") is None:
     class ConfigFlow:
         """Minimal base class for importing and testing the config flow."""
 
+        unique_id = None
+
         def __init_subclass__(cls, **kwargs):
             super().__init_subclass__()
 
@@ -60,6 +62,22 @@ if importlib.util.find_spec("homeassistant") is None:
         def async_update_reload_and_abort(self, entry, **kwargs):
             """Return an abort flow result after recording updates."""
             return {"type": "abort", "entry": entry, **kwargs}
+
+        def async_abort(self, *, reason):
+            """Return an abort flow result."""
+            return {"type": "abort", "reason": reason}
+
+        def _async_current_entries(self):
+            """Return currently configured entries."""
+            return []
+
+        async def async_set_unique_id(self, unique_id):
+            """Record the flow unique_id."""
+            self.unique_id = unique_id
+
+        def _abort_if_unique_id_configured(self):
+            """No-op duplicate check for offline stub."""
+            return None
 
     config_entries.ConfigEntry = ConfigEntry
     config_entries.ConfigFlow = ConfigFlow

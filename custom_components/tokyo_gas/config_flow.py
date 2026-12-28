@@ -24,6 +24,11 @@ from .tokyo_gas import TokyoGas
 _LOGGER = logging.getLogger(__name__)
 
 
+def normalize_domain(domain: str) -> str:
+    """Normalize a scraper URL for duplicate-entry detection."""
+    return domain.strip().rstrip("/").lower()
+
+
 class TokyoGasConfigFlow(ConfigFlow, domain=DOMAIN):
     """Define the form when creating a new entry in Devices/ Services page"""
 
@@ -74,6 +79,20 @@ class TokyoGasConfigFlow(ConfigFlow, domain=DOMAIN):
             _LOGGER.error("Failed to make API request /login (%s)", type(error).__name__)
             return "network_error"
 
+    def _has_matching_entry(
+        self, domain: str, exclude_entry_id: str | None = None
+    ) -> bool:
+        """Return True if another entry already uses this normalized scraper URL."""
+        for existing in self._async_current_entries():
+            if exclude_entry_id is not None and existing.entry_id == exclude_entry_id:
+                continue
+            existing_domain = existing.data.get(CONF_DOMAIN)
+            if isinstance(existing_domain, str) and normalize_domain(existing_domain) == domain:
+                return True
+            if existing.unique_id and normalize_domain(existing.unique_id) == domain:
+                return True
+        return False
+
     async def async_step_user(
             self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -85,10 +104,17 @@ class TokyoGasConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = error
 
             if not errors:
+                domain = normalize_domain(user_input[CONF_DOMAIN])
+                if self._has_matching_entry(domain):
+                    return self.async_abort(reason="already_configured")
+                await self.async_set_unique_id(domain)
+                self._abort_if_unique_id_configured()
+                data = dict(user_input)
+                data[CONF_DOMAIN] = domain
                 # Store the user input and create a config entry ONLY WHEN no errors
                 return self.async_create_entry(
                     title=user_input.get(CONF_STAT_LABEL_ELECTRICITY_USAGE) or "Tokyo Gas",
-                    data=user_input,  # Store the user input for future use
+                    data=data,  # Store the user input for future use
                 )
 
         # Display the form
@@ -110,8 +136,11 @@ class TokyoGasConfigFlow(ConfigFlow, domain=DOMAIN):
             if error:
                 errors["base"] = error
             else:
+                domain = normalize_domain(user_input[CONF_DOMAIN])
+                if self._has_matching_entry(domain, exclude_entry_id=entry.entry_id):
+                    return self.async_abort(reason="already_configured")
                 data = {
-                    CONF_DOMAIN: user_input[CONF_DOMAIN],
+                    CONF_DOMAIN: domain,
                     CONF_API_TOKEN: user_input.get(CONF_API_TOKEN) or "",
                     CONF_TRIGGER_TIME: user_input[CONF_TRIGGER_TIME],
                 }
@@ -120,6 +149,7 @@ class TokyoGasConfigFlow(ConfigFlow, domain=DOMAIN):
                     data[CONF_STAT_LABEL_ELECTRICITY_USAGE] = label
                 return self.async_update_reload_and_abort(
                     entry,
+                    unique_id=domain,
                     title=label or "Tokyo Gas",
                     data=data,
                 )

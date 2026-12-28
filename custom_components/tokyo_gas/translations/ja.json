@@ -36,6 +36,9 @@
     "error": {
       "invalid_credentials": "無効な認証情報",
       "network_error": "ネットワークエラー。東京ガススクレイパーが動作していることを確認してください。"
+    },
+    "abort": {
+      "already_configured": "この東京ガススクレイパーのURLはすでに登録されています。既存エントリーの「再設定」を使用してください。"
     }
   },
   "issues": {
