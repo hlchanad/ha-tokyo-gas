@@ -1,41 +1,49 @@
 # TokyoGas Scraper for Home Assistant
 
-Scrape electricity usage data from TokyoGas at 14:00 every day. It integrates 
-into Home Assistant by addon and custom component. You may add the scraped 
-statistics to the Energy dashboard.
+Scrape hourly electricity usage data from TokyoGas daily (at 14:00 by default)
+and import it into Home Assistant Energy Dashboard statistics via a companion
+scraper add-on (or standalone Docker container) and custom integration.
 
 ![energy-dashboard](assets/energy-dashboard.png)
 ![tokyo-gas-dashboard](assets/tokyo-gas-dashboard.png)
 
-> [!WARNING]
-> This is still **under construction**. It might be unstable and use it on your
-> own risk.
-
-> [!WARNING]
-> This is the first time I write Python and extend Home Assistant. The code might
-> not be ideal.
-
 ## Installation
 
-### Addon
+### Add-on (Home Assistant OS)
 
-1. Copy the whole `/addon` folder to `/addons/local/tokyo-gas-scraper` in your Home Assistant 
-   instance
-2. Restart the Home Assistant instance
-3. Navigate to `Settings` > `Add-ons` > `Add-on Store` 
+#### Option A: Custom Add-on Repository (recommended)
 
-   ![addon-store](assets/addon-store.png)
-4. Install the addon
-5. The scraper is available to Home Assistant at
-   `http://local-tokyo-gas-scraper:8000` on the internal add-on network. The
-   listening port can be changed in the add-on Configuration tab.
+1. Open **Settings → Add-ons → Add-on Store → ⋮ → Repositories**.
+2. Add `https://github.com/hlchanad/ha-tokyo-gas`.
+3. Install **Tokyo Gas Scraper** from the store and configure it under
+   **Configuration**.
 
-### Custom Component
+#### Option B: Local Add-on Folder
 
-1. Copy the whole `/custom_component` folder to 
-   `/config/custom_components/tokyo_gas` in your Home Assistant instance
-2. Restart the Home Assistant instance
-3. Navigate to `Settings` > `Devices & services` > `Add Integration`
+1. Copy `/addon` to `/addons/local/tokyo-gas-scraper`.
+2. Restart Home Assistant, then install it from
+   **Settings → Add-ons → Add-on Store**.
+
+The scraper is available to Home Assistant at
+`http://local-tokyo-gas-scraper:8000` on the internal add-on network. The
+listening port can be changed in the add-on Configuration tab.
+
+### Custom Integration
+
+#### Option A: HACS (recommended)
+
+1. Open **HACS → ⋮ → Custom repositories**.
+2. Add `https://github.com/hlchanad/ha-tokyo-gas` with category **Integration**.
+3. Install **Tokyo Gas** and restart Home Assistant.
+4. Go to **Settings → Devices & services → Add Integration**, search for
+   **Tokyo Gas**, and enter the scraper address and optional API token.
+
+#### Option B: Manual Copy
+
+1. Copy `/custom_components/tokyo_gas` to
+   `/config/custom_components/tokyo_gas` in your Home Assistant instance.
+2. Restart Home Assistant.
+3. Navigate to **Settings → Devices & services → Add Integration**.
 
    ![add-integration](assets/add-integration.png)
 4. Enter the scraper address and optional API token.
@@ -90,13 +98,11 @@ data:
 
 ## Known Issues
 
-The scraper occasionally fails to scrape because of timeout in playwright. 
-There might be some funny handling in the TokyoGas website that I am not 
-aware of. If the CPU/ memory of the addon goes high, restart it and run the 
-custom service to fill the gaps.
+The scraper occasionally times out in Playwright on the Tokyo Gas website. If
+a scheduled import fails, Home Assistant raises a persistent Repair issue and
+you can run `tokyo_gas.fetch_electricity_usage` with a date range (up to 90
+days) to backfill in a single login session.
 
-## Up-coming plans
+## License
 
-- Support options modification for custom component after initialization
-- Write test cases for all files
-- Support multiple customer number in one account
+[ISC](LICENSE)

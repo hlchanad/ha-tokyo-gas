@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
-from custom_component import config_flow as flow_mod
-from custom_component.const import CONF_API_TOKEN, CONF_STAT_LABEL_ELECTRICITY_USAGE
+from custom_components.tokyo_gas import config_flow as flow_mod
+from custom_components.tokyo_gas.const import CONF_API_TOKEN, CONF_STAT_LABEL_ELECTRICITY_USAGE
 
 
 def make_flow():

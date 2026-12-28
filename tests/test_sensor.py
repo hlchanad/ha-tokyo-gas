@@ -3,7 +3,7 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from custom_component.sensor import TokyoGasSensor, async_setup_entry
+from custom_components.tokyo_gas.sensor import TokyoGasSensor, async_setup_entry
 
 
 async def test_sensor_setup_registers_statistic_id_entity():

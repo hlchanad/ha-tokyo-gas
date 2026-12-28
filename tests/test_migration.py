@@ -6,7 +6,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from custom_component import async_migrate_entry
+from custom_components.tokyo_gas import async_migrate_entry
 
 
 class Entry:

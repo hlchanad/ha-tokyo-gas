@@ -68,7 +68,7 @@ module.exports = async ({ github, context, pythonResult, addonResult }) => {
     '',
     '| Stack | Status | Lines | Branches | Functions | Gate |',
     '| --- | --- | --- | --- | --- | --- |',
-    `| **Python (\`custom_component/\`)** | \`${pythonResult}\` | ${pyLines} | — | — | 80% |`,
+    `| **Python (\`custom_components/tokyo_gas/\`)** | \`${pythonResult}\` | ${pyLines} | — | — | 80% |`,
     `| **Add-on (\`addon/\`)** | \`${addonResult}\` | ${ts.lines} | ${ts.branches} | ${ts.functions} | 80% |`,
     '',
     `[GitHub Actions run](${runUrl})`,

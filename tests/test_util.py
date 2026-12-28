@@ -2,8 +2,8 @@
 
 # pylint: disable=too-few-public-methods
 
-from custom_component.const import CONF_STAT_LABEL_ELECTRICITY_USAGE
-from custom_component.util import (
+from custom_components.tokyo_gas.const import CONF_STAT_LABEL_ELECTRICITY_USAGE
+from custom_components.tokyo_gas.util import (
     get_statistic_id,
     get_statistic_name_for_electricity_usage,
 )

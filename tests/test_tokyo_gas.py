@@ -7,7 +7,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from custom_component.tokyo_gas import ScraperError, TokyoGas
+from custom_components.tokyo_gas.tokyo_gas import ScraperError, TokyoGas
 
 
 class Response:

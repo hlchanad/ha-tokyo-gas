@@ -4,7 +4,7 @@ services:
     ports:
       - '8123:8123'
     volumes:
-      - ./custom_component:/config/custom_components/tokyo_gas
+      - ./custom_components/tokyo_gas:/config/custom_components/tokyo_gas
   tokyo_gas_scraper:
     build:
       context: addon
