@@ -52,21 +52,19 @@ class TokyoGas:
             raise ScraperError(f"Scraper returned status {response.status}")
 
 
-    async def fetch_electricity_usage(
+    async def _request_electricity_usage(
             self,
             session: aiohttp.ClientSession,
-            date: datetime,
+            params: dict[str, str],
+            timeout_seconds: int,
     ) -> List[Usage] | None:
-        """Call the GET /electricity-usages API to fetch daily electricity usage"""
-
+        """Call GET /electricity-usages with the given query parameters."""
         try:
             async with session.get(
                     url=f"{self._domain}/electricity-usages",
-                    params={
-                        "date": date.strftime("%Y-%m-%d"),
-                    },
+                    params=params,
                     headers=self._headers(),
-                    timeout=aiohttp.ClientTimeout(total=60),
+                    timeout=aiohttp.ClientTimeout(total=timeout_seconds),
             ) as response:
                 if not 200 <= response.status < 300:
                     _LOGGER.error("Scraper returned status %s", response.status)
@@ -80,3 +78,32 @@ class TokyoGas:
         except Exception as error:
             _LOGGER.error("Failed to fetch usage from scraper (%s)", type(error).__name__)
             return None
+
+    async def fetch_electricity_usage(
+            self,
+            session: aiohttp.ClientSession,
+            date: datetime,
+    ) -> List[Usage] | None:
+        """Call the GET /electricity-usages API to fetch daily electricity usage"""
+        return await self._request_electricity_usage(
+            session=session,
+            params={"date": date.strftime("%Y-%m-%d")},
+            timeout_seconds=60,
+        )
+
+    async def fetch_electricity_usage_range(
+            self,
+            session: aiohttp.ClientSession,
+            start_date: datetime,
+            end_date: datetime,
+    ) -> List[Usage] | None:
+        """Call GET /electricity-usages for an inclusive date range in one login."""
+        days = (end_date.date() - start_date.date()).days + 1
+        return await self._request_electricity_usage(
+            session=session,
+            params={
+                "start_date": start_date.strftime("%Y-%m-%d"),
+                "end_date": end_date.strftime("%Y-%m-%d"),
+            },
+            timeout_seconds=max(60, 20 * days),
+        )

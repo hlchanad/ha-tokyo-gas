@@ -24,7 +24,7 @@ fetch_electricity_usage:
       required: false
       description: |
         Optional ending offset (inclusive, must be <= delta_days) to backfill a
-        contiguous date range from oldest to newest.
+        contiguous date range (up to 90 days) in a single Tokyo Gas login session.
       selector:
         number:
           min: 1

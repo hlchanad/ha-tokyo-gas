@@ -71,15 +71,17 @@ ID should be used, the targeted statistic ID could be viewed in the service.
 ### Custom Service
 
 A custom service could be triggered to fetch and insert the statistics manually.
-It would be useful when somehow the data could not be fetched. 
-
-Note that the cumulative sum of the latter records should be fixed afterward.
+It would be useful when somehow the data could not be fetched. Later cumulative
+sums are recalculated automatically. Pass `end_delta_days` to backfill a
+contiguous range (up to 90 days) in a single Tokyo Gas login session.
 
 ```yaml
 action: tokyo_gas.fetch_electricity_usage
 data:
-  # number of days in the past
-  delta_days: 3 
+  # number of days in the past (oldest day)
+  delta_days: 7
+  # optional ending offset (inclusive, <= delta_days) to reuse one login
+  end_delta_days: 1
   # the entity id of the sensor by this integration
   statistic: sensor.foobar_electricity_usage_stat_id
 ```

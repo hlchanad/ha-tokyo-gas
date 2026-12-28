@@ -102,3 +102,38 @@ async def test_fetch_usage_returns_none_for_client_exception():
         Session(error=RuntimeError("offline")), datetime(2026, 12, 1)
     )
     assert result is None
+
+
+@pytest.mark.parametrize(
+    ("end_day", "expected_timeout"),
+    [(2, 60), (5, 100)],
+)
+async def test_fetch_usage_range_sends_range_params_and_scales_timeout(
+    end_day, expected_timeout
+):
+    """Range requests send start_date/end_date and scale timeout with span."""
+    session = Session(Response(200, [{"date": "2026-12-01", "usage": 1.5}]))
+    result = await TokyoGas("http://localhost").fetch_electricity_usage_range(
+        session, datetime(2026, 12, 1), datetime(2026, 12, end_day)
+    )
+    assert result == [{"date": datetime(2026, 12, 1), "usage": 1.5}]
+    session.get.assert_called_once()
+    kwargs = session.get.call_args.kwargs
+    assert kwargs["params"] == {
+        "start_date": "2026-12-01",
+        "end_date": f"2026-12-0{end_day}",
+    }
+    assert kwargs["timeout"].total == expected_timeout
+
+
+async def test_fetch_usage_range_returns_none_on_error():
+    """Range requests return None on non-success status or client failure."""
+    client = TokyoGas("http://localhost")
+    assert await client.fetch_electricity_usage_range(
+        Session(Response(502)), datetime(2026, 12, 1), datetime(2026, 12, 3)
+    ) is None
+    assert await client.fetch_electricity_usage_range(
+        Session(error=RuntimeError("offline")),
+        datetime(2026, 12, 1),
+        datetime(2026, 12, 3),
+    ) is None

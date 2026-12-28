@@ -4,10 +4,32 @@ import Fastify, { FastifyInstance } from 'fastify';
 import { Config } from './config';
 import { Logger } from './types';
 
+const MAX_RANGE_DAYS = 90;
+const MS_PER_DAY = 86_400_000;
+
 type Scraper = {
   verifyCredentials(): Promise<boolean>;
   fetchElectricityUsage(date: string): Promise<unknown[]>;
+  fetchElectricityUsageRange(dates: string[]): Promise<unknown[]>;
 };
+
+function parseIsoDate(value: string): Date | null {
+  const parsed = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+    return null;
+  }
+  return parsed;
+}
+
+function expandDateRange(start: Date, end: Date): string[] {
+  const dates: string[] = [];
+  const cursor = new Date(start.getTime());
+  while (cursor.getTime() <= end.getTime()) {
+    dates.push(cursor.toISOString().slice(0, 10));
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return dates;
+}
 
 type CreateScraper = (username: string, password: string, logger: Logger) => Promise<Scraper>;
 
@@ -95,21 +117,60 @@ export function buildServer(
     schema: {
       querystring: {
         type: 'object',
-        properties: { date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' } },
-        required: ['date'],
+        properties: {
+          date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
+          start_date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
+          end_date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
+        },
         additionalProperties: false,
       },
     },
   }, async (request, reply) => {
-    const { date } = request.query as { date: string };
-    const parsedDate = new Date(`${date}T00:00:00Z`);
-    if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) {
-      return reply.code(400).send({ error: 'invalid_date' });
+    const { date, start_date: startDate, end_date: endDate } = request.query as {
+      date?: string;
+      start_date?: string;
+      end_date?: string;
+    };
+    const hasSingle = date !== undefined;
+    const hasRange = startDate !== undefined || endDate !== undefined;
+    if (hasSingle === hasRange) {
+      return reply.code(400).send({ error: 'invalid_date_query' });
     }
+
+    let singleDate: string | undefined;
+    let rangeDates: string[] | undefined;
+
+    if (hasSingle) {
+      if (!parseIsoDate(date)) {
+        return reply.code(400).send({ error: 'invalid_date' });
+      }
+      singleDate = date;
+    } else {
+      if (!startDate || !endDate) {
+        return reply.code(400).send({ error: 'invalid_date_range' });
+      }
+      const parsedStart = parseIsoDate(startDate);
+      const parsedEnd = parseIsoDate(endDate);
+      if (!parsedStart || !parsedEnd) {
+        return reply.code(400).send({ error: 'invalid_date' });
+      }
+      if (parsedStart.getTime() > parsedEnd.getTime()) {
+        return reply.code(400).send({ error: 'invalid_date_range' });
+      }
+      const spanDays = Math.round((parsedEnd.getTime() - parsedStart.getTime()) / MS_PER_DAY) + 1;
+      if (spanDays > MAX_RANGE_DAYS) {
+        return reply.code(400).send({ error: 'date_range_too_large' });
+      }
+      rangeDates = expandDateRange(parsedStart, parsedEnd);
+    }
+
     try {
       return await withScrapeLock(async () => {
         const scraper = await createScraper(options.username, options.password, fastify.log);
-        return scraper.fetchElectricityUsage(date);
+        if (rangeDates) {
+          return scraper.fetchElectricityUsageRange(rangeDates);
+        }
+        return scraper.fetchElectricityUsage(singleDate as string);
       });
     } catch (error) {
       fastify.log.error({ err: { name: error instanceof Error ? error.name : 'Error' } }, 'Usage scrape failed');

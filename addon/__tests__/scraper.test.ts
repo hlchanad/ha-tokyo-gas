@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import playwright from 'playwright';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { URL_DASHBOARD } from '../src/constant';
+import { URL_DASHBOARD, URL_TOP_PAGE } from '../src/constant';
 import { TokyoGasScraper } from '../src/tokyo-gas-scraper';
 import type { Logger } from '../src/types';
 
@@ -21,22 +21,28 @@ describe('TokyoGasScraper Playwright flow', () => {
     loginSucceeds?: boolean;
     postDataSamples?: Array<string | null>;
     graphqlResponses?: Array<{ url: string; body: unknown }>;
+    graphqlResponseBatches?: Array<Array<{ url: string; body: unknown }>>;
   } = {}) {
     const {
       loginSucceeds = true,
       postDataSamples = [],
       graphqlResponses = [],
+      graphqlResponseBatches,
     } = options;
     const continued: Array<{ postData?: string }> = [];
     let routeHandler: ((route: unknown) => Promise<void>) | undefined;
     let responsePredicate: ((response: unknown) => Promise<boolean>) | undefined;
-    const matchedResponses: Array<{ json: () => Promise<unknown> }> = [];
+    let matchedResponses: Array<{ json: () => Promise<unknown> }> = [];
+    let clickCount = 0;
 
     const page = {
       goto: vi.fn(async () => undefined),
       getByRole: vi.fn(() => ({
         first: () => ({ click: vi.fn(async () => undefined) }),
         click: vi.fn(async () => {
+          const batch = graphqlResponseBatches?.[clickCount] ?? graphqlResponses;
+          clickCount += 1;
+          matchedResponses = [];
           for (const sample of postDataSamples) {
             if (routeHandler) {
               await routeHandler({
@@ -47,7 +53,7 @@ describe('TokyoGasScraper Playwright flow', () => {
               });
             }
           }
-          for (const entry of graphqlResponses) {
+          for (const entry of batch) {
             const candidate = {
               url: () => entry.url,
               json: async () => entry.body,
@@ -142,6 +148,59 @@ describe('TokyoGasScraper Playwright flow', () => {
       operationName: 'HourlyElectricityUsage',
       variables: { targetDate: '2026-12-01' },
     }));
+    expect(mock.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('fetchElectricityUsageRange reuses one login and route across multiple dates', async () => {
+    const mock = mockBrowser({
+      postDataSamples: [
+        JSON.stringify({ operationName: 'HourlyElectricityUsage', variables: { targetDate: null } }),
+      ],
+      graphqlResponseBatches: [
+        [
+          {
+            url: 'https://example.invalid/graphql',
+            body: {
+              data: {
+                hourlyElectricityUsage: [
+                  { date: '2026-12-01T02:00:00+09:00', usage: 2 },
+                ],
+              },
+            },
+          },
+        ],
+        [
+          {
+            url: 'https://example.invalid/graphql',
+            body: {
+              data: {
+                hourlyElectricityUsage: [
+                  { date: '2026-12-02T01:00:00+09:00', usage: 3 },
+                  { date: '2026-12-01T01:00:00+09:00', usage: 1 },
+                ],
+              },
+            },
+          },
+        ],
+      ],
+    });
+    const scraper = await TokyoGasScraper('user', 'pass', makeLogger());
+    assert.deepEqual(await scraper.fetchElectricityUsageRange([]), []);
+    expect(mock.launch).not.toHaveBeenCalled();
+
+    const rows = await scraper.fetchElectricityUsageRange(['2026-12-01', '2026-12-02']);
+    assert.deepEqual(rows, [
+      { date: '2026-12-01T01:00:00+09:00', usage: 1 },
+      { date: '2026-12-01T02:00:00+09:00', usage: 2 },
+      { date: '2026-12-02T01:00:00+09:00', usage: 3 },
+    ]);
+    expect(mock.launch).toHaveBeenCalledTimes(1);
+    expect(mock.page.goto.mock.calls.filter(call => call[0] === URL_TOP_PAGE)).toHaveLength(1);
+    expect(mock.page.route).toHaveBeenCalledTimes(1);
+    expect(mock.continued.map(entry => entry.postData)).toEqual([
+      JSON.stringify({ operationName: 'HourlyElectricityUsage', variables: { targetDate: '2026-12-01' } }),
+      JSON.stringify({ operationName: 'HourlyElectricityUsage', variables: { targetDate: '2026-12-02' } }),
+    ]);
     expect(mock.close).toHaveBeenCalledTimes(1);
   });
 });
