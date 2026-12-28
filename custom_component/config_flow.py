@@ -101,6 +101,7 @@ class TokyoGasConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
+        """Reconfigure an existing config entry without changing its entry ID."""
         entry = self._get_reconfigure_entry()
         errors = {}
         if user_input is not None:
