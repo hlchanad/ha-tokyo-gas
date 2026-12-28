@@ -50,7 +50,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     # Create API Client for this config_entry
     _tokyo_gas = TokyoGas(
-        domain=entry.data.get(CONF_DOMAIN),
+        domain=entry.data[CONF_DOMAIN],
         api_token=entry.data.get(CONF_API_TOKEN),
     )
 
@@ -65,7 +65,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.data[DOMAIN][entry.entry_id]["unsubscribe"]()
 
     # Set up the scheduler
-    hour, minute, second = entry.data.get(CONF_TRIGGER_TIME).split(":")
+    hour, minute, second = entry.data[CONF_TRIGGER_TIME].split(":")
     hass.data[DOMAIN][entry.entry_id]["unsubscribe"] = async_track_time_change(
         hass,
         create_schedule_handler_for_fetch_electricity_usage(hass, entry, _tokyo_gas),

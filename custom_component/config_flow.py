@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from typing import Any, Self
 
 import voluptuous as vol
@@ -29,7 +30,7 @@ class TokyoGasConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 2
     MINOR_VERSION = 1
 
-    def _data_schema(self, defaults: dict[str, Any] | None = None) -> vol.Schema:
+    def _data_schema(self, defaults: Mapping[str, Any] | None = None) -> vol.Schema:
         values = defaults or {}
         token_key = (
             vol.Optional(CONF_API_TOKEN, default=values[CONF_API_TOKEN])
@@ -94,7 +95,7 @@ class TokyoGasConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="user",
             description_placeholders=None,
-            data_schema=self._data_schema(),
+            data_schema=self._data_schema(),  # type: ignore[arg-type]
             errors=errors,
         )
 
@@ -125,7 +126,7 @@ class TokyoGasConfigFlow(ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=self._data_schema(entry.data),
+            data_schema=self._data_schema(entry.data),  # type: ignore[arg-type]
             errors=errors,
         )
 

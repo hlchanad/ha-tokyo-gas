@@ -27,7 +27,11 @@ def _get_last_statistics(
 ):
     """Query database to get the last statistic record, w.r.t. `date`"""
 
-    with get_instance(hass).engine.connect() as connection:
+    engine = get_instance(hass).engine
+    if engine is None:
+        raise RuntimeError("Recorder database engine is not initialized")
+
+    with engine.connect() as connection:
         # Get the last record OR the record right before given timestamp
         query = text("""
                SELECT 
