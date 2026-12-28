@@ -1,6 +1,7 @@
 """Util methods for wrapping HA statistics related logic"""
 
 import logging
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 from typing import Any, List, Optional
 
@@ -24,7 +25,7 @@ _LOGGER = logging.getLogger(__name__)
 _EPOCH_UTC = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
 
-def _row_to_summary(row: dict[str, Any]) -> dict[str, Any]:
+def _row_to_summary(row: Mapping[str, Any]) -> dict[str, Any]:
     """Convert a recorder statistics row into the integration summary shape."""
     return {
         "start_ts": row["start"],
@@ -64,7 +65,7 @@ def _get_statistics_from(
         hass: HomeAssistant,
         statistic_id: str,
         start_time: datetime,
-) -> list[dict[str, Any]]:
+) -> Sequence[Mapping[str, Any]]:
     """Query HA recorder API for existing statistic rows at or after `start_time`."""
     return statistics_during_period(
         hass,
@@ -92,7 +93,7 @@ async def get_last_statistics(
 
 
 def _build_statistic_rows(
-        existing_rows: list[dict[str, Any]],
+        existing_rows: Sequence[Mapping[str, Any]],
         new_usages: list[Usage],
         base_sum: float,
 ) -> list[StatisticData]:
