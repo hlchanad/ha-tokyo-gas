@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import playwright from 'playwright';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { URL_DASHBOARD, URL_TOP_PAGE } from '../src/constant';
+import { URL_DASHBOARD, URL_ELECTRICITY_USAGE, URL_TOP_PAGE } from '../src/constant';
 import { TokyoGasScraper } from '../src/tokyo-gas-scraper';
 import type { Logger } from '../src/types';
 
@@ -196,6 +196,7 @@ describe('TokyoGasScraper Playwright flow', () => {
     ]);
     expect(mock.launch).toHaveBeenCalledTimes(1);
     expect(mock.page.goto.mock.calls.filter(call => call[0] === URL_TOP_PAGE)).toHaveLength(1);
+    expect(mock.page.goto.mock.calls.filter(call => call[0] === URL_ELECTRICITY_USAGE)).toHaveLength(2);
     expect(mock.page.route).toHaveBeenCalledTimes(1);
     expect(mock.continued.map(entry => entry.postData)).toEqual([
       JSON.stringify({ operationName: 'HourlyElectricityUsage', variables: { targetDate: '2026-12-01' } }),
