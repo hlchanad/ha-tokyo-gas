@@ -36,6 +36,9 @@
     "error": {
       "invalid_credentials": "Invalid Credentials",
       "network_error": "Network Error. Please verify the Tokyo Gas Scraper is working."
+    },
+    "abort": {
+      "already_configured": "This Tokyo Gas Scraper URL is already configured. Use Reconfigure on the existing entry instead."
     }
   },
   "issues": {
