@@ -91,6 +91,11 @@ async def test_reconfigure_updates_or_reports_error():
     with (
         patch.object(flow_mod, "TokyoGas", return_value=ok_client),
         patch.object(flow_mod, "async_get_clientsession", return_value=None),
+        patch.object(
+            flow,
+            "async_update_reload_and_abort",
+            return_value={"type": "abort"},
+        ) as update_abort,
     ):
         ok_result = await flow.async_step_reconfigure({
             "domain": "http://localhost:8000",
@@ -98,6 +103,8 @@ async def test_reconfigure_updates_or_reports_error():
             CONF_STAT_LABEL_ELECTRICITY_USAGE: "New",
         })
     assert ok_result["type"] == "abort"
-    assert ok_result["title"] == "New"
-    assert ok_result["data"][CONF_API_TOKEN] == ""
+    update_abort.assert_called_once()
+    kwargs = update_abort.call_args.kwargs
+    assert kwargs["title"] == "New"
+    assert kwargs["data"][CONF_API_TOKEN] == ""
     assert flow.is_matching(make_flow()) is False

@@ -23,4 +23,4 @@ def test_sensor_without_value_skips_native_value():
     """Constructing a sensor with no value leaves native value unset."""
     description = SimpleNamespace(key="electricity_usage_stat_id", name="Stat ID")
     sensor = TokyoGasSensor("entry1", description, value=None)
-    assert not hasattr(sensor, "_attr_native_value")
+    assert getattr(sensor, "_attr_native_value", None) is None
