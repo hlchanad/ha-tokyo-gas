@@ -10,26 +10,81 @@ from custom_component import fetch_electricity_usage as mod
 from custom_component.const import DOMAIN
 
 
-async def test_fetch_creates_issue_when_scheduled_api_returns_none():
-    """Scheduled runs create an error issue and do not delete it on failure."""
-    client = SimpleNamespace(fetch_electricity_usage=AsyncMock(return_value=None))
+async def test_fetch_creates_issue_when_scheduled_api_or_data_fails():
+    """Scheduled runs create an error issue for None API results or all-null rows."""
     meta = mod.StatisticMeta(id="tokyo_gas:abc_electricity_usage", name="Gas")
+    cases = [
+        (None, "electricity_usage_error_api_fetch_failure"),
+        (
+            [{"date": datetime(2026, 12, 1), "usage": None}],
+            "electricity_usage_error_no_usage_data",
+        ),
+    ]
+    for payload, expected_key in cases:
+        client = SimpleNamespace(fetch_electricity_usage=AsyncMock(return_value=payload))
+        with (
+            patch.object(mod, "async_get_clientsession", return_value=None),
+            patch.object(mod, "async_create_issue") as create_issue,
+            patch.object(mod, "async_delete_issue") as delete_issue,
+            patch.object(mod, "insert_statistics", new_callable=AsyncMock) as insert,
+        ):
+            await getattr(mod, "_fetch_electricity_usages")(
+                hass=None,
+                tokyo_gas=client,
+                statistic_meta=meta,
+                delta_days=1,
+                report_issues=True,
+            )
+        create_issue.assert_called_once()
+        assert create_issue.call_args.kwargs["translation_key"] == expected_key
+        delete_issue.assert_not_called()
+        insert.assert_not_awaited()
+
+
+async def test_fetch_handles_insert_statistics_exception():
+    """Insert errors create a Repair issue on scheduled runs and re-raise manually."""
+    rows = [{"date": datetime(2026, 12, 1), "usage": 5.5}]
+    client = SimpleNamespace(fetch_electricity_usage=AsyncMock(return_value=rows))
+    meta = mod.StatisticMeta(id="stat", name="Gas")
+
     with (
         patch.object(mod, "async_get_clientsession", return_value=None),
         patch.object(mod, "async_create_issue") as create_issue,
         patch.object(mod, "async_delete_issue") as delete_issue,
-        patch.object(mod, "insert_statistics", new_callable=AsyncMock) as insert,
+        patch.object(
+            mod,
+            "insert_statistics",
+            new_callable=AsyncMock,
+            side_effect=RuntimeError("boom"),
+        ),
     ):
         await getattr(mod, "_fetch_electricity_usages")(
-            hass=None,
-            tokyo_gas=client,
-            statistic_meta=meta,
-            delta_days=1,
-            report_issues=True,
+            None, client, meta, 1, report_issues=True
         )
     create_issue.assert_called_once()
+    assert (
+        create_issue.call_args.kwargs["translation_key"]
+        == "electricity_usage_error_insert_failure"
+    )
     delete_issue.assert_not_called()
-    insert.assert_not_awaited()
+
+    with (
+        patch.object(mod, "async_get_clientsession", return_value=None),
+        patch.object(mod, "async_create_issue") as create_issue,
+        patch.object(mod, "async_delete_issue") as delete_issue,
+        patch.object(
+            mod,
+            "insert_statistics",
+            new_callable=AsyncMock,
+            side_effect=RuntimeError("boom"),
+        ),
+    ):
+        with pytest.raises(RuntimeError, match="boom"):
+            await getattr(mod, "_fetch_electricity_usages")(
+                None, client, meta, 1, report_issues=False
+            )
+    create_issue.assert_not_called()
+    delete_issue.assert_not_called()
 
 
 async def test_fetch_skips_when_manual_none_or_all_null():

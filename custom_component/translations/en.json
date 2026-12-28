@@ -39,9 +39,17 @@
     }
   },
   "issues": {
-    "electricity_usage_error_api_fetch_failure":{
+    "electricity_usage_error_api_fetch_failure": {
       "title": "Failed to fetch electricity data",
-      "description": "Please run the tokyo_gas.fetch_electricity_usage to fix the data."
+      "description": "Please run the tokyo_gas.fetch_electricity_usage action to backfill the missing data."
+    },
+    "electricity_usage_error_no_usage_data": {
+      "title": "No electricity usage data returned",
+      "description": "Tokyo Gas returned empty or null usage data. Please run tokyo_gas.fetch_electricity_usage later to backfill."
+    },
+    "electricity_usage_error_insert_failure": {
+      "title": "Failed to save electricity statistics",
+      "description": "Statistics could not be written to Home Assistant. Check the Home Assistant logs and run tokyo_gas.fetch_electricity_usage after fixing the issue."
     }
   }
 }
