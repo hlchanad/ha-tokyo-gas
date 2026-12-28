@@ -1,4 +1,7 @@
 {
-  "port": 8001,
-  "log_level": "debug"
+  "username": "",
+  "password": "",
+  "api_token": "",
+  "port": 8000,
+  "log_level": "info"
 }
