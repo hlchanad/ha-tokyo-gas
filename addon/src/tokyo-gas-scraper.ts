@@ -88,7 +88,6 @@ export async function TokyoGasScraper(
       await login(page);
       await page.waitForURL(URL_DASHBOARD);
       logger.info('Logged in to TokyoGas');
-      await navigateToHourlyElectricityUsage(page);
 
       let currentTargetDate = dates[0];
       await page.route(/graphql$/, async route => {
@@ -116,6 +115,7 @@ export async function TokyoGasScraper(
       const allRows: Usage[] = [];
       for (const date of dates) {
         currentTargetDate = date;
+        await navigateToHourlyElectricityUsage(page);
         const responsePromise = spyOnGraphqlResponse(page, 'hourlyElectricityUsage');
         logger.info('Set interceptor for request and response');
         const response = await triggerAndWaitForResponse(
