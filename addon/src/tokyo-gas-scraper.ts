@@ -5,7 +5,6 @@ import { Logger, Usage } from './types';
 export async function TokyoGasScraper(
   username: string,
   password: string,
-  customerNumber: string,
   logger: Logger,
 ) {
 

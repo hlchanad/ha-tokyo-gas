@@ -1,17 +1,21 @@
 name: Tokyo Gas Scraper
 description: Login to Tokyo Gas and scrape electricity usage
-version: 0.0.8
+version: 0.1.0
 slug: tokyo_gas_scraper
 init: false
 arch:
   - aarch64
 startup: application
 boot: auto
-ports:
-  8000/tcp: 8000
 options:
+  username: ""
+  password: ""
+  api_token: ""
   port: 8000
   log_level: info
 schema:
+  username: str
+  password: password
+  api_token: password?
   port: int(1001,65535)
   log_level: list(trace|debug|info|warn|error|fatal)?

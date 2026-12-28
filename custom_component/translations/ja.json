@@ -4,19 +4,32 @@
     "step": {
       "user": {
         "title": "東京ガス統合",
-        "description": "東京ガスのログイン情報を入力ください。",
+        "description": "東京ガスのログイン情報は東京ガススクレイパーアドオンで設定してください。ここにはスクレイパーのアドレスと任意のAPIトークンを入力してください。",
         "data": {
-          "username": "メールアドレス",
-          "password": "パスワード",
-          "customer_number": "お客さま番号",
           "domain": "ドメイン",
+          "api_token": "APIトークン",
           "trigger_time": "予定時刻",
           "electricity_usage_label": "電力使用ラベル"
         },
         "data_description": {
-          "customer_number": "東京ガスにログインすると見つかります",
-          "domain": "こちらは東京ガススクレイパーのドメインです",
-          "electricity_usage_label": "デフォルトのラベルは `Electricity Usage ('{ email }')` になります。"
+          "domain": "東京ガススクレイパーアドオンのアドレス",
+          "api_token": "東京ガススクレイパーアドオンで設定した任意のBearerトークン",
+          "electricity_usage_label": "電力使用量の任意のラベル"
+        }
+      },
+      "reconfigure": {
+        "title": "東京ガス統合の再設定",
+        "description": "東京ガススクレイパーのアドレス、任意のAPIトークン、予定時刻、使用量ラベルを更新します。",
+        "data": {
+          "domain": "ドメイン",
+          "api_token": "APIトークン",
+          "trigger_time": "予定時刻",
+          "electricity_usage_label": "電力使用ラベル"
+        },
+        "data_description": {
+          "domain": "東京ガススクレイパーアドオンのアドレス",
+          "api_token": "東京ガススクレイパーアドオンで設定した任意のBearerトークン",
+          "electricity_usage_label": "電力使用量の任意のラベル"
         }
       }
     },

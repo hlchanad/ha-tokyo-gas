@@ -1,9 +1,16 @@
-network:
-  8000/tcp: The port where the server listens to
 configuration:
+  username:
+    name: Tokyo Gas username
+    description: Email address used to sign in to Tokyo Gas
+  password:
+    name: Tokyo Gas password
+    description: Password used to sign in to Tokyo Gas
+  api_token:
+    name: API token
+    description: Optional bearer token required by the Home Assistant integration
   port:
     name: Port
-    description: The port where the server listens to. Please put the same value as the Network Port.
+    description: The port where the server listens to on the internal Home Assistant network.
   log_level:
     name: Log Level
     description: Log level for the server

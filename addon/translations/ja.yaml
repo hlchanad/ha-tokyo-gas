@@ -1,9 +1,16 @@
-network:
-  8000/tcp: サーバーがリッスンするポート
 configuration:
+  username:
+    name: 東京ガスのユーザー名
+    description: 東京ガスへのログインに使用するメールアドレス
+  password:
+    name: 東京ガスのパスワード
+    description: 東京ガスへのログインに使用するパスワード
+  api_token:
+    name: APIトークン
+    description: Home Assistant統合が使用する任意のBearerトークン
   port:
     name: ポート
-    description: サーバーがリッスンするポート。ネットワークポートと同じ値を入力してください。
+    description: Home Assistant内部ネットワークでサーバーが使用するポート
   log_level:
     name: ログレベル
     description: サーバーのログレベル

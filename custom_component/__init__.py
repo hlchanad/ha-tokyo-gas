@@ -8,8 +8,6 @@ import logging
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
-    CONF_USERNAME,
-    CONF_PASSWORD,
     CONF_DOMAIN,
     CONF_TRIGGER_TIME,
 )
@@ -19,7 +17,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import (
     DOMAIN,
-    CONF_CUSTOMER_NUMBER,
+    CONF_API_TOKEN,
     STAT_ELECTRICITY_USAGE,
     CONF_STAT_LABEL_ELECTRICITY_USAGE,
     PLATFORMS,
@@ -52,10 +50,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     # Create API Client for this config_entry
     _tokyo_gas = TokyoGas(
-        username=entry.data.get(CONF_USERNAME),
-        password=entry.data.get(CONF_PASSWORD),
-        customer_number=entry.data.get(CONF_CUSTOMER_NUMBER),
         domain=entry.data.get(CONF_DOMAIN),
+        api_token=entry.data.get(CONF_API_TOKEN),
     )
 
     # Store common API client to hass.data
@@ -82,6 +78,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Delegate setup to each platforms
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
+    return True
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Remove retired credentials from existing config entries."""
+    if entry.version < 2:
+        legacy_keys = {"username", "password", "customer_number"}
+        new_data = {key: value for key, value in entry.data.items() if key not in legacy_keys}
+        new_title = entry.title
+        if "@" in (entry.title or ""):
+            new_title = new_data.get(CONF_STAT_LABEL_ELECTRICITY_USAGE) or "Tokyo Gas"
+        hass.config_entries.async_update_entry(
+            entry,
+            data=new_data,
+            title=new_title,
+            version=2,
+            minor_version=1,
+        )
     return True
 
 
