@@ -42,6 +42,14 @@
     "electricity_usage_error_api_fetch_failure": {
       "title": "電力データの取得に失敗しました",
       "description": "データを修正するには、tokyo_gas.fetch_electricity_usage を実行してください。"
+    },
+    "electricity_usage_error_no_usage_data": {
+      "title": "電力使用量データが空でした",
+      "description": "東京ガスから有効な使用量データが返されませんでした。後ほど tokyo_gas.fetch_electricity_usage を実行して補完してください。"
+    },
+    "electricity_usage_error_insert_failure": {
+      "title": "電力統計データの保存に失敗しました",
+      "description": "Home Assistant への統計データの書き込みに失敗しました。ログを確認し、原因修正後に tokyo_gas.fetch_electricity_usage を実行してください。"
     }
   }
 }

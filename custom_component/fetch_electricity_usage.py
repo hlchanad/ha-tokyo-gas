@@ -30,6 +30,23 @@ class StatisticMeta(TypedDict):
     name: str
 
 
+def _report_fetch_issue(
+        hass: HomeAssistant,
+        statistic_meta: StatisticMeta,
+        translation_key: str,
+) -> None:
+    """Create a persistent Home Assistant Repair issue for a failed fetch."""
+    async_create_issue(
+        hass=hass,
+        domain=DOMAIN,
+        issue_id=statistic_meta["id"],
+        is_fixable=False,
+        is_persistent=True,
+        severity=IssueSeverity.ERROR,
+        translation_key=translation_key,
+    )
+
+
 async def _fetch_electricity_usages(
         hass: HomeAssistant,
         tokyo_gas: TokyoGas,
@@ -49,15 +66,10 @@ async def _fetch_electricity_usages(
     if usages is None:
         # usages will be None if fail to fetch API
         if report_issues:
-            # Raise a HA issue to draw attention
-            async_create_issue(
-                hass=hass,
-                domain=DOMAIN,
-                issue_id=statistic_meta["id"],
-                is_fixable=False,
-                is_persistent=True,
-                severity=IssueSeverity.ERROR,
-                translation_key="electricity_usage_error_api_fetch_failure",
+            _report_fetch_issue(
+                hass,
+                statistic_meta,
+                "electricity_usage_error_api_fetch_failure",
             )
         else:
             _LOGGER.info("Skip inserting statistics because no data are scrapped")
@@ -66,16 +78,38 @@ async def _fetch_electricity_usages(
 
     is_any_non_null_usage = any(record["usage"] is not None for record in usages)
     if not is_any_non_null_usage:
+        if report_issues:
+            _report_fetch_issue(
+                hass,
+                statistic_meta,
+                "electricity_usage_error_no_usage_data",
+            )
         _LOGGER.info("Skip inserting statistics because all usage are null")
         return
 
-    await insert_statistics(
-        hass=hass,
-        statistic_id=statistic_meta["id"],
-        name=statistic_meta["name"],
-        usages=usages,
-        unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-    )
+    try:
+        await insert_statistics(
+            hass=hass,
+            statistic_id=statistic_meta["id"],
+            name=statistic_meta["name"],
+            usages=usages,
+            unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        )
+    except Exception as error:
+        _LOGGER.error(
+            "Failed to insert statistics for %s (%s)",
+            date.date(),
+            type(error).__name__,
+        )
+        if report_issues:
+            _report_fetch_issue(
+                hass,
+                statistic_meta,
+                "electricity_usage_error_insert_failure",
+            )
+            return
+        raise
+
     async_delete_issue(hass=hass, domain=DOMAIN, issue_id=statistic_meta["id"])
 
     _LOGGER.info("added historical data for %s", date.date())
