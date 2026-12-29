@@ -130,6 +130,68 @@ data:
 
 ![service.png](assets/service.png)
 
+## Updating
+
+### HAOS App (Add-on)
+
+Newer HAOS releases label Add-ons as **Apps** (**App store**). To update:
+
+1. Open **Settings → Apps → App store → ⋮ → Check for updates** (or open the
+   **Tokyo Gas Scraper** app page) and click **Update**.
+2. Wait for the local Docker build to finish. Custom-repo builds stay at
+   **`Installing (0%)`** for the entire build (no incremental percentage) and
+   can take ~10 minutes on ARM64 when dependencies or the base image change.
+   Check **Settings → System → Logs → Supervisor** for live build status.
+3. A brief `exited with non-zero exit code 137` line during stop is harmless
+   (`SIGKILL` after the stop timeout).
+
+**Switching from a Local app to the custom GitHub repository app:**
+
+1. Install and start the **repository** app first (it has no host port mapping,
+   so it will not collide with the old copy).
+2. Copy the exact **Hostname** from the new app's **Info** page (or its startup
+   log — e.g. `<repo-hash>-tokyo-gas-scraper`, **not** `local-tokyo-gas-scraper`).
+3. On the integration, run **⋮ → Reconfigure**, set the URL to
+   `http://<hostname>:8000` with the matching `api_token`, and verify one
+   `POST /login` (`204`) and a small `tokyo_gas.fetch_electricity_usage`
+   backfill succeed.
+4. Only after verification, stop and uninstall the old **Local apps** copy
+   (verify its **Info** page shows `local-tokyo-gas-scraper` first) and delete
+   `/addons/local/tokyo-gas-scraper` when convenient.
+
+### Custom Integration (Marketplace / HACS)
+
+- Update **Tokyo Gas** from **Settings → Marketplace** (or HACS), then
+  **restart Home Assistant Core** (reloading the integration alone can leave
+  previous Python modules loaded).
+- **Disabled Update / Skip buttons when switching from a commit SHA to a release
+  tag (e.g. `v1.0.0`):** open **⋮ → Redownload** on the **Tokyo Gas** card,
+  select **`v1.0.0`**, and restart Home Assistant Core. Your config entry and
+  Energy Dashboard history remain intact.
+- **Pre-install `icon not available` placeholder:** expected for custom
+  repositories before they are indexed in the default catalog; once installed,
+  Home Assistant displays the local `256×256` / `512×512` icons under
+  **Settings → Devices & services**.
+
+### Docker Compose
+
+Pull the latest commit or release tag and rebuild:
+
+```sh
+docker compose up -d --build tokyo_gas_scraper
+```
+
+The base image (`ghcr.io/home-assistant/base:3.24`) is multi-arch (`amd64` and
+`arm64`/`aarch64`).
+
+### Post-Update Check
+
+Confirm your `Tokyo Gas Integration` entry loads cleanly in **Settings →
+Devices & services**, run one small manual backfill
+(`tokyo_gas.fetch_electricity_usage`, e.g. `delta_days: 3`,
+`end_delta_days: 1`), and verify hourly rows land with no Repair issue left
+open.
+
 ## Known Issues
 
 The scraper occasionally times out in Playwright on the Tokyo Gas website. If
