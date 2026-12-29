@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 (2026-12-29)
 
-Consolidates all add-on changes since `0.0.8` into the upcoming **`1.0.0`** release.
+First major release consolidating all add-on changes since `0.0.8`.
 
 ### Added
 - Support for multi-day inclusive date-range backfills (`start_date` and `end_date`, up to 90 days) reusing a single Tokyo Gas login session (#10).
@@ -19,4 +19,4 @@ Consolidates all add-on changes since `0.0.8` into the upcoming **`1.0.0`** rele
 - Accept empty `POST /login` bodies without returning HTTP 415 (#4).
 - Resolved `npm audit` findings (#8).
 - Navigate back to the hourly electricity usage view before scraping each date during multi-day range backfills (#12).
-- Replaced blank `ARG BUILD_FROM` in `Dockerfile` with pinned multi-arch `ghcr.io/home-assistant/base:3.24` so Supervisor builds succeed without deprecated `build.yaml`.
+- Replaced blank `ARG BUILD_FROM` in `Dockerfile` with pinned multi-arch `ghcr.io/home-assistant/base:3.24` so Supervisor builds succeed without deprecated `build.yaml` (#16).
