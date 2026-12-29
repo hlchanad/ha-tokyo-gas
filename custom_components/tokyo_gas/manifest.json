@@ -6,5 +6,5 @@
   "documentation": "https://github.com/hlchanad/ha-tokyo-gas",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/hlchanad/ha-tokyo-gas/issues",
-  "version": "0.3.0"
+  "version": "1.0.0"
 }

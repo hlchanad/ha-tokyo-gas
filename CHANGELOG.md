@@ -4,9 +4,9 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [1.0.0] - 2026-12-29
 
-Consolidates all changes since the legacy pre-1.0 versions (integration `0.0.0`, add-on `0.0.8`) into the upcoming **`1.0.0`** release (PRs #1–#15).
+First major release consolidating all changes since the legacy pre-1.0 versions (integration `0.0.0`, add-on `0.0.8`) (PRs #1–#17).
 
 ### Added
 - HACS repository layout (`custom_components/tokyo_gas/`, `hacs.json`), add-on store metadata (`repository.yaml`), and ISC `LICENSE` (#8, #11).
@@ -32,4 +32,5 @@ Consolidates all changes since the legacy pre-1.0 versions (integration `0.0.0`,
 - Added scrape serialization mutex and ensured browser cleanup on completion/errors (#3).
 - Resolved Home Assistant 2027 `entity_id` warnings, preserved zero-usage hours, and hardened setup edge cases (#6).
 - Navigated back to the hourly electricity usage page for each date during multi-day range backfills in the scraper add-on (#12).
-- Replaced blank `ARG BUILD_FROM` in `addon/Dockerfile` with the pinned multi-arch `ghcr.io/home-assistant/base:3.24` image so Home Assistant Supervisor builds succeed on both `amd64` and `aarch64` without deprecated `build.yaml`.
+- Replaced blank `ARG BUILD_FROM` in `addon/Dockerfile` with the pinned multi-arch `ghcr.io/home-assistant/base:3.24` image so Home Assistant Supervisor builds succeed on both `amd64` and `aarch64` without deprecated `build.yaml` (#16).
+- Re-rendered `custom_components/tokyo_gas/brand/icon.png` at `256×256`, added `icon@2x.png` (`512×512`), and set `hacs.json` minimum Home Assistant version to `2026.11.0` (#17).
