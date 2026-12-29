@@ -252,19 +252,16 @@ async def test_legacy_migration_rebases_later_cumulative_sums(
         )
         for hour in range(24)
     ]
-    async_add_external_statistics(
-        hass,
-        metadata=StatisticMetaData(
-            source=DOMAIN,
-            statistic_id=statistic_id,
-            name="Electricity Usage (Tokyo Gas)",
-            unit_of_measurement="kWh",
-            unit_class="energy",
-            mean_type=StatisticMeanType.NONE,
-            has_sum=True,
-        ),
-        statistics=seed_rows,
+    metadata = StatisticMetaData(
+        has_sum=True,
+        mean_type=StatisticMeanType.NONE,
+        name="Electricity Usage (Tokyo Gas)",
+        source=DOMAIN,
+        statistic_id=statistic_id,
+        unit_class="energy",
+        unit_of_measurement="kWh",
     )
+    async_add_external_statistics(hass, metadata, seed_rows)
     await async_wait_recording_done(hass)
     entry = MockConfigEntry(
         domain=DOMAIN,
