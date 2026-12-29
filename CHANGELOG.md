@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.0.1] - 2026-12-29
+
+### Added
+- Automated multi-arch (`linux/amd64`, `linux/arm64`) GitHub Container Registry image publishing (`.github/workflows/docker-publish.yml`) on `v*` release tags and configured `image: ghcr.io/hlchanad/ha-tokyo-gas-scraper` in `addon/config.yaml` so HAOS pulls prebuilt images instead of building locally.
+
+### Fixed
+- Handled `SIGTERM` and `SIGINT` gracefully in `addon/src/index.ts` so container stops exit cleanly instead of hitting the stop timeout (`exit code 137`).
+
 ## [1.0.0] - 2026-12-29
 
 First major release consolidating all changes since the legacy pre-1.0 versions (integration `0.0.0`, add-on `0.0.8`) (PRs #1–#17).

@@ -18,6 +18,17 @@ try {
   process.exit(1);
 }
 
+let shuttingDown = false;
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.on(signal, () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    fastify.close()
+      .then(() => process.exit(0))
+      .catch(() => process.exit(1));
+  });
+}
+
 fastify.listen({ host: '0.0.0.0', port })
   .catch(err => {
     fastify.log.error({ err: { name: err?.name ?? 'Error' } }, 'Server failed to start');

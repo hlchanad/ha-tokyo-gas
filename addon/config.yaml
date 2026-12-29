@@ -1,7 +1,8 @@
 name: Tokyo Gas Scraper
 description: Login to Tokyo Gas and scrape electricity usage
-version: 1.0.0
+version: 1.0.1
 slug: tokyo_gas_scraper
+image: ghcr.io/hlchanad/ha-tokyo-gas-scraper
 init: false
 arch:
   - aarch64
