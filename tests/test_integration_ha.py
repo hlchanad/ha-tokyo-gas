@@ -357,7 +357,7 @@ def test_packaging_versions_and_brand_pngs_are_consistent():
     root = Path(__file__).resolve().parents[1]
     brand = root / "custom_components/tokyo_gas/brand"
     signature = b"\x89PNG\r\n\x1a\n"
-    for name in ("icon.png", "logo.png"):
+    for name in ("icon.png", "icon@2x.png", "logo.png"):
         assert (brand / name).read_bytes().startswith(signature)
 
     manifest = json.loads((root / "custom_components/tokyo_gas/manifest.json").read_text())
