@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1 (2026-12-29)
+
+### Added
+- Configured prebuilt multi-arch GHCR image (`ghcr.io/hlchanad/ha-tokyo-gas-scraper`) so HAOS pulls images instead of building on-device.
+
+### Fixed
+- Gracefully close Fastify on `SIGTERM` / `SIGINT` to avoid `SIGKILL` (`exit code 137`) on container stop.
+
 ## 1.0.0 (2026-12-29)
 
 First major release consolidating all add-on changes since `0.0.8`.
