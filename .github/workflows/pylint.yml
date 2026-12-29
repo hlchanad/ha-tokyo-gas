@@ -28,12 +28,14 @@ jobs:
     - name: Type check Python with mypy
       run: mypy custom_components/tokyo_gas
     - name: Run Python tests with coverage
-      run: pytest --cov=custom_components/tokyo_gas --cov-report=term-missing --cov-report=xml
+      run: pytest --cov=custom_components/tokyo_gas --cov-report=term-missing --cov-report=xml --junitxml=pytest-junit.xml
     - name: Upload Python coverage report
       uses: actions/upload-artifact@v4
       with:
         name: python-coverage
-        path: coverage.xml
+        path: |
+          coverage.xml
+          pytest-junit.xml
         if-no-files-found: error
   addon-test:
     runs-on: ubuntu-latest
