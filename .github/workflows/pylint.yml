@@ -28,7 +28,13 @@ jobs:
     - name: Type check Python with mypy
       run: mypy custom_components/tokyo_gas
     - name: Run Python tests with coverage
-      run: pytest --cov=custom_components/tokyo_gas --cov-report=term-missing --cov-report=xml
+      run: |
+        set -o pipefail
+        pytest --tb=short --cov=custom_components/tokyo_gas --cov-report=term-missing --cov-report=xml 2>&1 | tee /tmp/pytest.log || {
+          summary="$(python3 -c 'import pathlib; t=pathlib.Path("/tmp/pytest.log").read_text(errors="replace"); print("\n".join([l for l in t.splitlines() if l.startswith(("FAILED ", "ERROR ", "E   ", "assert ", "ModuleNotFoundError", "ImportError", "TypeError", "ValueError", "AttributeError", "KeyError", "AssertionError"))][-30:] or t.splitlines()[-25:]).replace("%","%25").replace("\r","%0D").replace("\n","%0A"))')"
+          echo "::error title=pytest-summary::${summary}"
+          exit 1
+        }
     - name: Upload Python coverage report
       uses: actions/upload-artifact@v4
       with:
