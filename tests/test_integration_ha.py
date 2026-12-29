@@ -175,7 +175,7 @@ async def test_service_writes_single_day_and_range_to_recorder(
     )
     aioclient_mock.get(
         f"{SCRAPER_URL}/electricity-usages?date={day.date()}",
-        payload=_hourly_rows(day.replace(hour=0), 24),
+        json=_hourly_rows(day.replace(hour=0), 24),
     )
     sensor_id = f"sensor.{entry.entry_id.lower()}_electricity_usage_stat_id"
     statistic_id = get_statistic_id(entry.entry_id, "electricity_usage")
@@ -200,7 +200,7 @@ async def test_service_writes_single_day_and_range_to_recorder(
     )
     aioclient_mock.get(
         f"{SCRAPER_URL}/electricity-usages?start_date={start.date()}&end_date={end.date()}",
-        payload=_hourly_rows(start.replace(hour=0), 48),
+        json=_hourly_rows(start.replace(hour=0), 48),
     )
     await hass.services.async_call(
         DOMAIN,
@@ -291,7 +291,7 @@ async def test_legacy_migration_rebases_later_cumulative_sums(
     )
     aioclient_mock.get(
         f"{SCRAPER_URL}/electricity-usages?date={earlier_day.date()}",
-        payload=_hourly_rows(earlier_day, 24, usage=14.3 / 24),
+        json=_hourly_rows(earlier_day, 24, usage=14.3 / 24),
     )
     sensor_id = f"sensor.{entry.entry_id.lower()}_electricity_usage_stat_id"
     await hass.services.async_call(
@@ -347,7 +347,7 @@ async def test_scheduled_fetch_creates_and_clears_repair_issue(
     assert issue_key in issue_registry.issues
 
     aioclient_mock.clear_requests()
-    aioclient_mock.get(url, payload=_hourly_rows(day, 24))
+    aioclient_mock.get(url, json=_hourly_rows(day, 24))
     await handler(fixed_now)
     assert issue_key not in issue_registry.issues
 
