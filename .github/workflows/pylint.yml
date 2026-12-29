@@ -21,7 +21,7 @@ jobs:
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install pylint mypy pytest-homeassistant
+        pip install pylint pytest-homeassistant -r requirements-test.txt
     - name: Lint Python with pylint
       run: |
         pylint $(git ls-files '*.py')
