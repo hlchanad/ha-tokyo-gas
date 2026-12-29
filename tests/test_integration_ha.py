@@ -149,7 +149,7 @@ async def _read_statistics(hass, statistic_id, start, end=None):
 @pytest.mark.asyncio
 @pytestmark_ha
 async def test_service_writes_single_day_and_range_to_recorder(
-    aioclient_mock, hass, recorder_mock, enable_custom_integrations, monkeypatch
+    aioclient_mock, recorder_mock, hass, enable_custom_integrations, monkeypatch
 ):
     """Service calls write single-day and inclusive-range rows to SQLite recorder."""
     from homeassistant.util import dt as dt_util
@@ -219,7 +219,7 @@ async def test_service_writes_single_day_and_range_to_recorder(
 @pytest.mark.asyncio
 @pytestmark_ha
 async def test_legacy_migration_rebases_later_cumulative_sums(
-    aioclient_mock, hass, recorder_mock, enable_custom_integrations, monkeypatch
+    aioclient_mock, recorder_mock, hass, enable_custom_integrations, monkeypatch
 ):
     """Legacy entry migration strips retired credentials and rebases sums on backfill."""
     from homeassistant.components.recorder.models import (
@@ -312,7 +312,7 @@ async def test_legacy_migration_rebases_later_cumulative_sums(
 @pytest.mark.asyncio
 @pytestmark_ha
 async def test_scheduled_fetch_creates_and_clears_repair_issue(
-    aioclient_mock, hass, recorder_mock, enable_custom_integrations, monkeypatch
+    aioclient_mock, recorder_mock, hass, enable_custom_integrations, monkeypatch
 ):
     """A failed scheduled fetch creates a repair issue and valid data clears it."""
     from homeassistant.helpers.issue_registry import async_get as async_get_issue_registry
