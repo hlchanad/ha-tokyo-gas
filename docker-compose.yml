@@ -8,9 +8,6 @@ services:
   tokyo_gas_scraper:
     build:
       context: addon
-      args:
-#        BUILD_FROM: ghcr.io/home-assistant/aarch64-base:latest # RPi
-        BUILD_FROM: ghcr.io/home-assistant/amd64-base:latest # Mac
     environment:
       TOKYO_GAS_USERNAME: ${TOKYO_GAS_USERNAME:-}
       TOKYO_GAS_PASSWORD: ${TOKYO_GAS_PASSWORD:-}
