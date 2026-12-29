@@ -19,3 +19,4 @@ Consolidates all add-on changes since `0.0.8` into the upcoming **`1.0.0`** rele
 - Accept empty `POST /login` bodies without returning HTTP 415 (#4).
 - Resolved `npm audit` findings (#8).
 - Navigate back to the hourly electricity usage view before scraping each date during multi-day range backfills (#12).
+- Replaced blank `ARG BUILD_FROM` in `Dockerfile` with pinned multi-arch `ghcr.io/home-assistant/base:3.24` so Supervisor builds succeed without deprecated `build.yaml`.

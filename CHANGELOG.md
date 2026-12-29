@@ -32,3 +32,4 @@ Consolidates all changes since the legacy pre-1.0 versions (integration `0.0.0`,
 - Added scrape serialization mutex and ensured browser cleanup on completion/errors (#3).
 - Resolved Home Assistant 2027 `entity_id` warnings, preserved zero-usage hours, and hardened setup edge cases (#6).
 - Navigated back to the hourly electricity usage page for each date during multi-day range backfills in the scraper add-on (#12).
+- Replaced blank `ARG BUILD_FROM` in `addon/Dockerfile` with the pinned multi-arch `ghcr.io/home-assistant/base:3.24` image so Home Assistant Supervisor builds succeed on both `amd64` and `aarch64` without deprecated `build.yaml`.

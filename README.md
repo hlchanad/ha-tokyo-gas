@@ -76,9 +76,8 @@ these values from its Supervisor-managed `/data/options.json`.
 
 Set `TOKYO_GAS_USERNAME` and `TOKYO_GAS_PASSWORD` in the environment when
 starting Compose. `TOKYO_GAS_API_TOKEN` is optional. `PORT`, `LOG_LEVEL`, and
-`TZ` default to `8000`, `info`, and `Asia/Tokyo`. `docker-compose.yml` defaults
-`BUILD_FROM` to `amd64-base:latest`; switch it to `aarch64-base:latest` for
-ARM64/Raspberry Pi hosts.
+`TZ` default to `8000`, `info`, and `Asia/Tokyo`. The multi-arch add-on image
+builds automatically for both `amd64` and `arm64`/`aarch64`.
 
 The scraper is available to Home Assistant at
 `http://local-tokyo-gas-scraper:8000` on the internal Compose network; port

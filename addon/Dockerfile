@@ -1,5 +1,4 @@
-ARG BUILD_FROM
-FROM $BUILD_FROM AS base
+FROM ghcr.io/home-assistant/base:3.24 AS base
 
 WORKDIR /app
 
