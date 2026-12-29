@@ -26,7 +26,7 @@ RUN apk add --no-cache \
     ca-certificates \
     ttf-freefont
 
-RUN npm ci --production
+RUN npm ci --omit=dev
 
 COPY --from=builder /app/dist /app/dist/
 COPY ./entrypoint.sh ./entrypoint.sh

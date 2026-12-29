@@ -1,0 +1,42 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+### Added
+- Real Home Assistant happy-path smoke tests (`tests/test_integration_ha.py`) running in CI via `pytest-homeassistant` against a temporary SQLite recorder and mocked HTTP responses (#14).
+- Test count and real-HA smoke test status column in the sticky PR coverage comment (#14).
+- Local brand icons (`custom_components/tokyo_gas/brand/icon.png` and `logo.png`) and duplicate scraper URL entry prevention in setup and Reconfigure (#13).
+- `documentation` and `issue_tracker` metadata in `custom_components/tokyo_gas/manifest.json`.
+- Project and add-on changelogs (`CHANGELOG.md`, `addon/CHANGELOG.md`).
+
+### Fixed
+- Navigate back to the hourly electricity usage page for each date during multi-day range backfills in the scraper add-on (#12).
+
+### Changed
+- Expanded `.gitignore` for Python test and bytecode artifacts.
+- Replaced deprecated `npm ci --production` with `npm ci --omit=dev` in `addon/Dockerfile`.
+
+## [0.3.0] - 2026-12-28
+
+### Added
+- HACS repository layout (`custom_components/tokyo_gas/`, `hacs.json`), add-on store metadata (`repository.yaml`), and ISC `LICENSE` (#8, #11).
+- Single-login date-range backfill support (`end_delta_days`, up to 90 days inclusive) across the integration and scraper add-on (#7, #10).
+- Optional bearer token authentication (`api_token` / `TOKYO_GAS_API_TOKEN`) between the integration and scraper (#2).
+- Reconfigure flow in Home Assistant to update URL, bearer token, scheduled time, or label without recreating the config entry (#2).
+- Persistent Home Assistant Repair issues for all scheduled fetch, empty/all-null usage, and statistics insertion failures, with auto-clear on the next successful import (#7, #9).
+- Automated Vitest (`addon/__tests__/`) and pytest (`tests/`) suites with lint, typecheck, 80% coverage gates, and sticky PR coverage comments in GitHub Actions (#5).
+
+### Changed
+- Moved Tokyo Gas credentials out of the Home Assistant integration into the HAOS add-on configuration or standalone Docker environment variables, with automatic `v1 -> v2` config entry migration (#2, #3).
+- Switched statistics lookups to the Home Assistant Recorder API and automatically recalculated later cumulative sums after backfills (#7).
+- Stopped publishing host port `8000` by default in both the HAOS add-on (#2) and `docker-compose.yml` (#3); Home Assistant connects over the internal network (`http://<hostname>:8000` for custom add-on repo installs, or `http://local-tokyo-gas-scraper:8000` for local add-on and Docker Compose installs).
+
+### Fixed
+- `StatisticMetaData` compatibility for Home Assistant Core 2026.11+ (`mean_type` and `unit_class`) (#1).
+- Accepted empty `POST /login` bodies and sent `json={}` from the integration to avoid Fastify HTTP 415 errors (#4).
+- Added scrape serialization mutex and ensured browser cleanup on completion/errors (#3).
+- Resolved Home Assistant 2027 `entity_id` warnings, preserved zero-usage hours, and hardened setup edge cases (#6).

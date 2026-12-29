@@ -20,13 +20,21 @@ scraper add-on (or standalone Docker container) and custom integration.
 
 #### Option B: Local Add-on Folder
 
-1. Copy `/addon` to `/addons/local/tokyo-gas-scraper`.
-2. Restart Home Assistant, then install it from
-   **Settings → Add-ons → Add-on Store**.
+1. Copy `addon/` to `/addons/local/tokyo-gas-scraper`.
+2. In **Settings → Add-ons → Add-on Store**, click **⋮ → Check for updates** (or
+   restart Home Assistant), then install **Tokyo Gas Scraper**.
 
-The scraper is available to Home Assistant at
-`http://local-tokyo-gas-scraper:8000` on the internal add-on network. The
-listening port can be changed in the add-on Configuration tab.
+The scraper hostname depends on how you installed it (port defaults to `8000`
+and can be changed in the add-on Configuration tab, `1001–65535`):
+
+- **Custom Add-on Repository (Option A):** Supervisor assigns
+  `<repo-hash>-tokyo-gas-scraper`. Copy the exact **Hostname** shown on the
+  add-on **Info** page and replace the integration's prefilled default URL
+  with `http://<hostname>:8000` during setup.
+- **Local Add-on Folder (Option B):** Supervisor assigns
+  `local-tokyo-gas-scraper`, so the internal URL is
+  `http://local-tokyo-gas-scraper:8000` (matches the integration's prefilled
+  default).
 
 ### Custom Integration
 
@@ -36,17 +44,19 @@ listening port can be changed in the add-on Configuration tab.
 2. Add `https://github.com/hlchanad/ha-tokyo-gas` with category **Integration**.
 3. Install **Tokyo Gas** and restart Home Assistant.
 4. Go to **Settings → Devices & services → Add Integration**, search for
-   **Tokyo Gas**, and enter the scraper address and optional API token.
+   **Tokyo Gas Integration**, and enter the scraper address and optional API
+   token.
 
 #### Option B: Manual Copy
 
-1. Copy `/custom_components/tokyo_gas` to
+1. Copy `custom_components/tokyo_gas/` to
    `/config/custom_components/tokyo_gas` in your Home Assistant instance.
 2. Restart Home Assistant.
 3. Navigate to **Settings → Devices & services → Add Integration**.
 
    ![add-integration](assets/add-integration.png)
-4. Enter the scraper address and optional API token.
+4. Search for **Tokyo Gas Integration** and enter the scraper address and
+   optional API token.
 
 ## Configuration
 
@@ -56,41 +66,66 @@ Set the Tokyo Gas username and password, and optional API token, under
 **Settings → Add-ons → Tokyo Gas Scraper → Configuration**. The add-on reads
 these values from its Supervisor-managed `/data/options.json`.
 
+- `api_token` (optional): if set, enter the matching value in the Home
+  Assistant integration.
+- `port` (default `8000`): allowed range `1001–65535`.
+- `log_level` (default `info`): `trace`, `debug`, `info`, `warn`, `error`, or
+  `fatal`.
+
 ### Docker Compose
 
 Set `TOKYO_GAS_USERNAME` and `TOKYO_GAS_PASSWORD` in the environment when
 starting Compose. `TOKYO_GAS_API_TOKEN` is optional. `PORT`, `LOG_LEVEL`, and
-`TZ` default to `8000`, `info`, and `Asia/Tokyo`. The scraper is available to
-Home Assistant at `http://local-tokyo-gas-scraper:8000` on the internal Compose
-network; port 8000 is not published on the host. If Home Assistant runs in a
-separate Compose stack, attach it to this same Docker network so the alias
-resolves, and update the integration URL if you change `PORT`.
+`TZ` default to `8000`, `info`, and `Asia/Tokyo`. `docker-compose.yml` defaults
+`BUILD_FROM` to `amd64-base:latest`; switch it to `aarch64-base:latest` for
+ARM64/Raspberry Pi hosts.
+
+The scraper is available to Home Assistant at
+`http://local-tokyo-gas-scraper:8000` on the internal Compose network; port
+8000 is not published on the host. If Home Assistant runs in a separate Compose
+stack, attach it to this same Docker network so the alias resolves, and update
+the integration URL if you change `PORT`.
+
+### Upgrading from Legacy Entries (v1 → v2)
+
+Existing `v1` config entries migrate automatically to `v2`, removing retired
+`username`, `password`, and `customer_number` fields from Home Assistant
+storage. Configure your Tokyo Gas credentials in the add-on or Docker
+environment instead. To change the scraper URL, optional API token, schedule
+time, or usage label later without losing Energy Dashboard history, use
+**⋮ → Reconfigure** on the integration entry.
 
 ## Usage
 
-After installing the addon and custom component as mentioned above, the data
-will be scraped for you automatically at next 14:00 (by default). In case 
-there are quite a few integrations, and it might be confusing which statistic
-ID should be used, the targeted statistic ID could be viewed in the service.
+After installing the add-on and custom integration as mentioned above, data is
+scraped automatically each day at `14:00:00` in Home Assistant's configured
+timezone (configurable during setup or via **Reconfigure**). Duplicate entries
+for the same normalized scraper URL are blocked automatically.
+
+If you have multiple entries, the target statistic ID is shown in the
+integration's `Electricity Usage Statistic ID` sensor:
 
 ![tokyo-gas-service](assets/tokyo-gas-service.png)
 ![statistic-id](assets/statistic-id.png)
 
 ### Custom Service
 
-A custom service could be triggered to fetch and insert the statistics manually.
-It would be useful when somehow the data could not be fetched. Later cumulative
+Use `tokyo_gas.fetch_electricity_usage` to fetch and insert historical
+statistics manually (for example, after a temporary outage). Later cumulative
 sums are recalculated automatically. Pass `end_delta_days` to backfill a
-contiguous range (up to 90 days) in a single Tokyo Gas login session.
+contiguous inclusive range (up to 90 days) in a single Tokyo Gas login session.
+
+Note that `statistic` expects the **entity ID** of the sensor created by this
+integration (not the raw statistic ID string).
 
 ```yaml
 action: tokyo_gas.fetch_electricity_usage
 data:
-  # number of days in the past (oldest day)
+  # number of days in the past (oldest day, 1–90)
   delta_days: 7
-  # optional ending offset (inclusive, <= delta_days) to reuse one login
+  # optional ending offset (inclusive, 1–90, <= delta_days) to reuse one login
   end_delta_days: 1
-  # the entity id of the sensor by this integration
+  # the entity ID of the Electricity Usage Statistic ID sensor
   statistic: sensor.foobar_electricity_usage_stat_id
 ```
 
@@ -99,9 +134,11 @@ data:
 ## Known Issues
 
 The scraper occasionally times out in Playwright on the Tokyo Gas website. If
-a scheduled import fails, Home Assistant raises a persistent Repair issue and
-you can run `tokyo_gas.fetch_electricity_usage` with a date range (up to 90
-days) to backfill in a single login session.
+a scheduled import fails (HTTP error, empty/all-null usage, or statistics
+insertion error), Home Assistant raises a persistent Repair issue. It clears
+automatically after the next successful scheduled or manual import. Use
+`tokyo_gas.fetch_electricity_usage` with a date range (up to 90 days inclusive)
+to backfill missing days in a single login session.
 
 ## License
 

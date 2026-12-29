@@ -1,0 +1,24 @@
+# Changelog
+
+## Unreleased
+
+### Fixed
+- Navigate back to the hourly electricity usage view before scraping each date during multi-day range backfills (#12).
+
+### Changed
+- Replaced deprecated `npm ci --production` with `npm ci --omit=dev` in `Dockerfile`.
+
+## 0.3.0 (2026-12-28)
+
+### Added
+- Support for multi-day inclusive date-range backfills (`start_date` and `end_date`, up to 90 days) reusing a single Tokyo Gas login session (#10).
+- Optional bearer token authentication (`api_token` / `TOKYO_GAS_API_TOKEN`) (#2).
+- Add-on store repository metadata and Vitest test coverage (#5, #11).
+
+### Changed
+- Reads credentials from Supervisor-managed `/data/options.json` or standalone Docker environment variables (`TOKYO_GAS_USERNAME`, `TOKYO_GAS_PASSWORD`, `TOKYO_GAS_API_TOKEN`, `PORT`, `LOG_LEVEL`) (#2, #3).
+- Added scrape mutex and reliable Playwright browser cleanup (#3).
+
+### Fixed
+- Accept empty `POST /login` bodies without returning HTTP 415 (#4).
+- Resolved `npm audit` findings (#8).
