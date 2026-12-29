@@ -45,6 +45,33 @@ function readLcovCoverage(filePath) {
   };
 }
 
+function readPythonTests(filePath) {
+  if (!fs.existsSync(filePath)) {
+    return 'N/A';
+  }
+  const xml = fs.readFileSync(filePath, 'utf8');
+  const suiteMatch = xml.match(/<testsuite\b[^>]*>/);
+  if (!suiteMatch) {
+    return 'N/A';
+  }
+  const attr = (name) => {
+    const match = suiteMatch[0].match(new RegExp(`\\b${name}="(\\d+)"`));
+    return match ? Number(match[1]) : 0;
+  };
+  const total = attr('tests');
+  const skipped = attr('skipped');
+  const failed = attr('failures') + attr('errors');
+  const passed = Math.max(0, total - skipped - failed);
+  const cases = xml.match(/<testcase\b[^>]*>[\s\S]*?<\/testcase>|<testcase\b[^>]*\/>/g) || [];
+  const haCases = cases.filter((entry) => entry.includes('test_integration_ha') && !entry.includes('test_packaging_'));
+  const haPassed = haCases.filter((entry) => !/<(skipped|failure|error)\b/.test(entry)).length;
+  const parts = [`${passed} passed`];
+  if (failed > 0) parts.push(`${failed} failed`);
+  if (skipped > 0) parts.push(`${skipped} skipped`);
+  const summary = parts.join(', ');
+  return haCases.length > 0 ? `${summary} (${haPassed}/${haCases.length} real-HA)` : summary;
+}
+
 module.exports = async ({ github, context, pythonResult, addonResult }) => {
   const { data: prs } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
     owner: context.repo.owner,
@@ -58,6 +85,7 @@ module.exports = async ({ github, context, pythonResult, addonResult }) => {
   }
 
   const pyLines = readPythonCoverage('artifacts/python-coverage/coverage.xml');
+  const pyTests = readPythonTests('artifacts/python-coverage/pytest-junit.xml');
   const ts = readLcovCoverage('artifacts/addon-coverage/lcov.info');
   const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
   const shortSha = context.sha.slice(0, 7);
@@ -66,10 +94,10 @@ module.exports = async ({ github, context, pythonResult, addonResult }) => {
     MARKER,
     `### Test Coverage (\`${shortSha}\`)`,
     '',
-    '| Stack | Status | Lines | Branches | Functions | Gate |',
-    '| --- | --- | --- | --- | --- | --- |',
-    `| **Python (\`custom_components/tokyo_gas/\`)** | \`${pythonResult}\` | ${pyLines} | — | — | 80% |`,
-    `| **Add-on (\`addon/\`)** | \`${addonResult}\` | ${ts.lines} | ${ts.branches} | ${ts.functions} | 80% |`,
+    '| Stack | Status | Tests | Lines | Branches | Functions | Gate |',
+    '| --- | --- | --- | --- | --- | --- | --- |',
+    `| **Python (\`custom_components/tokyo_gas/\`)** | \`${pythonResult}\` | ${pyTests} | ${pyLines} | — | — | 80% |`,
+    `| **Add-on (\`addon/\`)** | \`${addonResult}\` | — | ${ts.lines} | ${ts.branches} | ${ts.functions} | 80% |`,
     '',
     `[GitHub Actions run](${runUrl})`,
   ].join('\n');
