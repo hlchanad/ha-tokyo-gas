@@ -44,7 +44,7 @@
   "issues": {
     "electricity_usage_error_api_fetch_failure": {
       "title": "電力データの取得に失敗しました",
-      "description": "データを修正するには、tokyo_gas.fetch_electricity_usage を実行してください。"
+      "description": "エラー: {error}\n\nデータを修正するには、tokyo_gas.fetch_electricity_usage を実行してください。"
     },
     "electricity_usage_error_no_usage_data": {
       "title": "電力使用量データが空でした",

@@ -25,6 +25,7 @@ class TokyoGas:
     def __init__(self, domain: str, api_token: str | None = None):
         self._domain = domain.rstrip("/")
         self._api_token = api_token.strip() if api_token else None
+        self.last_error: str | None = None
 
     def _headers(self) -> dict[str, str]:
         if self._api_token:
@@ -59,6 +60,7 @@ class TokyoGas:
             timeout_seconds: int,
     ) -> List[Usage] | None:
         """Call GET /electricity-usages with the given query parameters."""
+        self.last_error = None
         try:
             async with session.get(
                     url=f"{self._domain}/electricity-usages",
@@ -67,6 +69,7 @@ class TokyoGas:
                     timeout=aiohttp.ClientTimeout(total=timeout_seconds),
             ) as response:
                 if not 200 <= response.status < 300:
+                    self.last_error = f"Scraper returned HTTP {response.status}"
                     _LOGGER.error("Scraper returned status %s", response.status)
                     return None
                 data = await response.json()
@@ -75,7 +78,12 @@ class TokyoGas:
                     date=datetime.fromisoformat(record["date"]),
                     usage=record["usage"],
                 ) for record in data]
+        except TimeoutError:
+            self.last_error = "Request timed out"
+            _LOGGER.error("Failed to fetch usage from scraper (TimeoutError)")
+            return None
         except Exception as error:
+            self.last_error = type(error).__name__
             _LOGGER.error("Failed to fetch usage from scraper (%s)", type(error).__name__)
             return None
 

@@ -44,7 +44,7 @@
   "issues": {
     "electricity_usage_error_api_fetch_failure": {
       "title": "Failed to fetch electricity data",
-      "description": "Please run the tokyo_gas.fetch_electricity_usage action to backfill the missing data."
+      "description": "Error: {error}\n\nPlease run the tokyo_gas.fetch_electricity_usage action to backfill the missing data."
     },
     "electricity_usage_error_no_usage_data": {
       "title": "No electricity usage data returned",
