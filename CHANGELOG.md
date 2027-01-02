@@ -4,6 +4,11 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.0.2] - 2027-01-02
+
+### Changed
+- Surfaced the underlying scraper error (HTTP status, `Request timed out`, or exception type) in the Home Assistant Repair issue notification (`electricity_usage_error_api_fetch_failure`) in both English and Japanese translations while keeping the `tokyo_gas.fetch_electricity_usage` backfill hint (#21).
+
 ## [1.0.1] - 2026-12-29
 
 ### Added

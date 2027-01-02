@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2 (2027-01-02)
+
+### Changed
+- Version bump to stay synchronized with integration `1.0.2` (which surfaces scraper error details in Home Assistant Repair issues, #21).
+
 ## 1.0.1 (2026-12-29)
 
 ### Added
