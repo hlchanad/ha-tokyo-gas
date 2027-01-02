@@ -89,19 +89,34 @@ async def test_fetch_usage_parses_date_and_usage():
 
 @pytest.mark.parametrize("status", [401, 502])
 async def test_fetch_usage_returns_none_for_non_success_status(status):
-    """Non-success responses return no usage records."""
-    result = await TokyoGas("http://localhost").fetch_electricity_usage(
+    """Non-success responses return no usage records and record HTTP status."""
+    client = TokyoGas("http://localhost")
+    result = await client.fetch_electricity_usage(
         Session(Response(status)), datetime(2026, 12, 1)
     )
     assert result is None
+    assert client.last_error == f"Scraper returned HTTP {status}"
 
 
 async def test_fetch_usage_returns_none_for_client_exception():
-    """Client exceptions are converted to a missing-usage result."""
-    result = await TokyoGas("http://localhost").fetch_electricity_usage(
+    """Client exceptions are converted to a missing-usage result and record error."""
+    client = TokyoGas("http://localhost")
+    assert await client.fetch_electricity_usage(
+        Session(error=TimeoutError()), datetime(2026, 12, 1)
+    ) is None
+    assert client.last_error == "Request timed out"
+
+    assert await client.fetch_electricity_usage(
         Session(error=RuntimeError("offline")), datetime(2026, 12, 1)
-    )
-    assert result is None
+    ) is None
+    assert client.last_error == "RuntimeError"
+
+    # A subsequent successful fetch clears last_error
+    ok_session = Session(Response(200, [{"date": "2026-12-01", "usage": 1.0}]))
+    assert await client.fetch_electricity_usage(
+        ok_session, datetime(2026, 12, 1)
+    ) == [{"date": datetime(2026, 12, 1), "usage": 1.0}]
+    assert client.last_error is None
 
 
 @pytest.mark.parametrize(

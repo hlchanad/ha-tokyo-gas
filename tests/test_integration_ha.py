@@ -345,6 +345,9 @@ async def test_scheduled_fetch_creates_and_clears_repair_issue(
     issue_registry = async_get_issue_registry(hass)
     issue_key = (DOMAIN, get_statistic_id(entry.entry_id, STAT_ELECTRICITY_USAGE))
     assert issue_key in issue_registry.issues
+    assert issue_registry.issues[issue_key].translation_placeholders == {
+        "error": "Scraper returned HTTP 502"
+    }
 
     aioclient_mock.clear_requests()
     aioclient_mock.get(url, json=_hourly_rows(day, 24))

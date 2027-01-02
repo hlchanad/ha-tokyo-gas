@@ -14,14 +14,30 @@ async def test_fetch_creates_issue_when_scheduled_api_or_data_fails():
     """Scheduled runs create an error issue for None API results or all-null rows."""
     meta = mod.StatisticMeta(id="tokyo_gas:abc_electricity_usage", name="Gas")
     cases = [
-        (None, "electricity_usage_error_api_fetch_failure"),
+        (
+            None,
+            "Scraper returned HTTP 502",
+            "electricity_usage_error_api_fetch_failure",
+            {"error": "Scraper returned HTTP 502"},
+        ),
+        (
+            None,
+            None,
+            "electricity_usage_error_api_fetch_failure",
+            {"error": "Unknown error"},
+        ),
         (
             [{"date": datetime(2026, 12, 1), "usage": None}],
+            None,
             "electricity_usage_error_no_usage_data",
+            None,
         ),
     ]
-    for payload, expected_key in cases:
-        client = SimpleNamespace(fetch_electricity_usage=AsyncMock(return_value=payload))
+    for payload, last_error, expected_key, expected_placeholders in cases:
+        client = SimpleNamespace(
+            fetch_electricity_usage=AsyncMock(return_value=payload),
+            last_error=last_error,
+        )
         with (
             patch.object(mod, "async_get_clientsession", return_value=None),
             patch.object(mod, "async_create_issue") as create_issue,
@@ -37,6 +53,10 @@ async def test_fetch_creates_issue_when_scheduled_api_or_data_fails():
             )
         create_issue.assert_called_once()
         assert create_issue.call_args.kwargs["translation_key"] == expected_key
+        assert (
+            create_issue.call_args.kwargs["translation_placeholders"]
+            == expected_placeholders
+        )
         delete_issue.assert_not_called()
         insert.assert_not_awaited()
 

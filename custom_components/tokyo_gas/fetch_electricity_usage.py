@@ -34,6 +34,7 @@ def _report_fetch_issue(
         hass: HomeAssistant,
         statistic_meta: StatisticMeta,
         translation_key: str,
+        translation_placeholders: dict[str, str] | None = None,
 ) -> None:
     """Create a persistent Home Assistant Repair issue for a failed fetch."""
     async_create_issue(
@@ -44,15 +45,19 @@ def _report_fetch_issue(
         is_persistent=True,
         severity=IssueSeverity.ERROR,
         translation_key=translation_key,
+        translation_placeholders=translation_placeholders,
     )
 
 
+# pylint: disable=too-many-arguments
 async def _apply_usage_results(
         hass: HomeAssistant,
         statistic_meta: StatisticMeta,
         usages: list[Usage] | None,
         label: str,
+        *,
         report_issues: bool = False,
+        error_detail: str | None = None,
 ) -> None:
     """Validate, insert, and manage Repair issues for fetched usage rows."""
     if usages is None:
@@ -62,6 +67,7 @@ async def _apply_usage_results(
                 hass,
                 statistic_meta,
                 "electricity_usage_error_api_fetch_failure",
+                translation_placeholders={"error": error_detail or "Unknown error"},
             )
         else:
             _LOGGER.info("Skip inserting statistics because no data are scrapped")
@@ -129,6 +135,7 @@ async def _fetch_electricity_usages(
         usages=usages,
         label=str(date.date()),
         report_issues=report_issues,
+        error_detail=getattr(tokyo_gas, "last_error", None),
     )
 
 
